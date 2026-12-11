@@ -4,8 +4,8 @@
 
 > Nick Hoffman's fork of [Morantron/tmux-fingers](https://github.com/Morantron/tmux-fingers), on the `njhoffman`
 > branch. It adds [hints before the match](#fingers-hint-position) and the `:jump:` [action](#fingers-main-action), and
-> fixes a number of bugs: see the [changelog](CHANGELOG.md). Build it from source; the binaries the wizard and brew
-> offer are upstream's. [Development notes](docs/development.md).
+> fixes a number of bugs: see the [changelog](CHANGELOG.md). It is built from source; brew has upstream's.
+> [Development notes](docs/development.md).
 
 # Usage
 
@@ -50,21 +50,17 @@ While in **[fingers]** mode, you can use the following shortcuts:
 Add the following to your list of TPM plugins in `.tmux.conf`:
 
 ```tmux
-set -g @plugin 'Morantron/tmux-fingers'
+set -g @plugin 'njhoffman/tmux-fingers'
 ```
 
-Hit <kbd>prefix</kbd> + <kbd>I</kbd> to fetch and source the plugin. The first time you run it you'll be presented with a wizard to complete the installation. Depending on the platform, the wizard will offer the following installation methods:
-
-- Building from source (requires [crystal](https://crystal-lang.org/install/)). _Available in all platforms_
-- Install through [brew](https://brew.sh). _macOS only_.
-- Download standalone binary. _Linux x86_64 and macOS arm64 only_.
+Hit <kbd>prefix</kbd> + <kbd>I</kbd> to fetch and source the plugin. The first time you run it you'll be presented with a wizard to complete the installation. It builds tmux-fingers from source, which requires [crystal](https://crystal-lang.org/install/).
 
 ## Manual
 
 Clone the repo:
 
 ```
-$ git clone https://github.com/Morantron/tmux-fingers ~/.tmux/plugins/tmux-fingers
+$ git clone -b njhoffman https://github.com/njhoffman/tmux-fingers ~/.tmux/plugins/tmux-fingers
 ```
 
 Source it in your `.tmux.conf`:

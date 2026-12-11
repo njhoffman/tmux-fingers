@@ -26,7 +26,9 @@ class Huffman
     return cached_result unless cached_result.nil?
 
     if n <= alphabet.size
-      return alphabet
+      # hints are handed out from the end, so the whole alphabet would give a
+      # few matches its hardest keys
+      return alphabet.first(n)
     end
 
     setup!(alphabet: alphabet, n: n)

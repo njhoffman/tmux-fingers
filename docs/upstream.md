@@ -9,7 +9,7 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 | PR | What | Here |
 | --- | --- | --- |
 | [189](https://github.com/Morantron/tmux-fingers/pull/189) | `PANE_ID` for actions | done in 2.9.0 |
-| [188](https://github.com/Morantron/tmux-fingers/pull/188) | Easiest letters first, own alphabet, engram | in TODO, needs a decision |
+| [188](https://github.com/Morantron/tmux-fingers/pull/188) | Easiest letters first, own alphabet, engram | the letters in 2.10.0 |
 | [185](https://github.com/Morantron/tmux-fingers/pull/185) | Teardown after a crash | done in 2.8.0, more broadly |
 | [184](https://github.com/Morantron/tmux-fingers/pull/184) | OSC 8 hyperlinks | in TODO |
 | [183](https://github.com/Morantron/tmux-fingers/pull/183) | Homebrew in the README | not for the fork |
@@ -54,7 +54,7 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 | joonhyungkimweb | `2c379000` | Draw screen rows, not joined lines | no: loses matches over wraps |
 | joonhyungkimweb | `78b0825a` | Keep the copy-mode scroll position | in 2.9.0, rewritten |
 | hvalec427 | `89c99735` | Mnemonic hints | in TODO |
-| sabrehagen | `97acc8d7` | Download the binary of this version | see the wizard item in TODO |
+| sabrehagen | `97acc8d7` | Download the binary of this version | no: the wizard builds from source |
 | anhpt379 | `d31d5abe` | Own alphabet | PR 188 covers it |
 | markx | `b469ea02` | Multi-line highlights | not looked at closely |
 

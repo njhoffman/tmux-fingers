@@ -6,6 +6,13 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-11
+
+### Changed
+
+- A few matches get the easiest letters to type, the easiest of all at the bottom. Two used to get `y` and `b`.
+- The install wizard builds from source. It offered upstream's binaries, which lack this fork's options.
+
 ## [2.9.0] - 2026-12-11
 
 ### Added

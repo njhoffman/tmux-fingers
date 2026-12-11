@@ -6,6 +6,10 @@ expected_50 = ["aaa", "aas", "aad", "aaf", "asa", "ass", "asd", "asf", "ada", "a
 alphabet_a = ["a", "s", "d", "f"]
 
 describe Huffman do
+  it "uses the easiest keys when they are enough" do
+    Huffman.new.generate_hints(alphabet: alphabet_a, n: 2).should eq ["a", "s"]
+  end
+
   it "should work for 5" do
     huffman = Huffman.new
 

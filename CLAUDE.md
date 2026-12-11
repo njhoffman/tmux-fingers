@@ -54,5 +54,5 @@ Between 3 and 4 the user's real pane is hidden and their keyboard is ours, so
   `Fingers::CharWidth`, not `size`.
 - The version is in `shard.yml`. Tags are `vX.Y.Z`; the unprefixed ones are
   upstream's. A version above the installed binary's makes the plugin show its
-  install wizard, which offers upstream's binary (see `TODO.md`).
+  install wizard, which builds from source.
 - Two `crystal` compiles at once can crash the compiler; run it again.

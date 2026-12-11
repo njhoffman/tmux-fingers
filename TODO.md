@@ -15,19 +15,16 @@ Categories: bug feature refactor docs test chore perf
 
 - [x] **Roll 2.9.0 out to the live plugin, here and on charon.** (p1) [chore] (added 2026-12-11) (done 2026-12-11 07:41)
   Tmux config 0.69.0 pins it; built and reloaded on both.
-- [ ] **The install wizard downloads upstream's binary.** (p1) [bug] (added 2026-12-11) **Decision.** `install-wizard.sh`
+- [x] **The install wizard downloads upstream's binary.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 07:47) `install-wizard.sh`
   fetches the newest Morantron release (or brew formula). That binary knows neither `hint-position before` nor
   `:jump:`, so `load-config` rejects the whole config. It appears whenever `shard.yml` is newer than the binary.
   Either publish the fork's own binaries and download the one for `shard.yml`'s version, or only offer to build from
   source (recommended: no release pipeline to keep up).
-- [ ] **A GitHub release of the fork runs upstream's pipeline.** (p2) [chore] (added 2026-12-11) **Decision**, with the
-  item above. It builds binaries but no longer tries to bump upstream's Homebrew formula; it uses retired
+- [x] **A GitHub release of the fork runs upstream's pipeline.** (p2) [chore] (added 2026-12-11) (done 2026-12-11 07:47)  It builds binaries but no longer tries to bump upstream's Homebrew formula; it uses retired
   actions (`upload-release-asset@v1.0.1`). `dev/release.cr` assumes a `develop` branch and unprefixed tags.
 - [x] **CI does not run on the fork's branch.** (p2) [chore] (added 2026-12-11) (done 2026-12-11 07:38) `pull_request.yml` runs on pushes to
   `develop` and `master` only; `njhoffman` is neither. Add it, and the end-to-end checks, over the tmux versions
   `spec/install-tmux-versions.sh` builds.
-- [ ] **Offer the fixes upstream.** (p2) [chore] (added 2026-12-11) **Decision.** The 2.8.0 fixes apply to upstream too,
-  above all the action that runs on cancel, which nobody has reported. Upstream's last commit is 2026-06-22.
 - [ ] **shard.yml asks for Crystal 1.19, this machine has 1.18.2.** (p3) [chore] (added 2026-12-11) It builds and passes,
   but CI and the Dockerfile use 1.19. 1.18 is also what keeps WSL1 working (upstream #174).
 
@@ -99,8 +96,9 @@ Categories: bug feature refactor docs test chore perf
   copy mode and highlights the match. Needs: the joined pattern to say which alternative matched (a named group per
   pattern), and an fzf `focus` binding that drives copy mode (`goto-line`, then select the match). fzf has to be a
   split, not a popup covering the pane. Upstream #169 asks for part of it. extrakto (ctrl-e, and Space in fingers
-  mode) is close but has no labels and does not jump. Open: which key, and what Enter does (copy, or stay there).
-- [ ] **Turn patterns on and off while running.** (p2) [feature] (added 2026-12-11) For the user's and the built-in ones.
+  mode) is close but has no labels and does not jump. Nick wants it on alt-o, integrated with fzx.
+  Open: alt-o already opens the fzx menu, whose popup covers the pane.
+- [~] **Turn patterns on and off while running.** (p2) [feature] (added 2026-12-11) For the user's and the built-in ones.
   Today it takes an edit of `@fingers-enabled-builtin-patterns` and a reload, and custom ones cannot be turned off
   at all. `config.patterns` already holds both by name. Proposal: a key in fingers mode opens a menu of the patterns
   with their state, and toggling one redraws the hints. Open: whether it lasts until the next reload, per
@@ -116,7 +114,7 @@ Categories: bug feature refactor docs test chore perf
   has the line index.
 - [x] **Give PANE_ID to actions.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:38) Upstream PR 189, two lines. `copy-push.sh` already
   takes a pane.
-- [ ] **Put the easiest letters first.** (p2) [feature] (added 2026-12-11) **Decision**: it changes which letters show up.
+- [x] **Put the easiest letters first.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:47)  it changes which letters show up.
   Hints are taken from the end of the alphabet, so two matches get `y` and `b`, the hardest. Upstream PR 188 fixes it
   and adds `@fingers-alphabet-override`.
 - [x] **A mistyped letter leaves an empty screen.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:38) A letter that starts no hint hides
