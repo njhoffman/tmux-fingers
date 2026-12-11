@@ -20,6 +20,7 @@ module Fingers
     @actions : Hash(String, String)
     @patterns : PatternSet
     @session_id : String
+    @hyperlinks : Hash(Int32, Array(Hyperlinks::Link))
 
     def initialize(
       @hinter,
@@ -31,6 +32,7 @@ module Fingers
       @actions = {} of String => String,
       @patterns = PatternSet.new({} of String => String),
       @session_id = "",
+      @hyperlinks = {} of Int32 => Array(Hyperlinks::Link),
     )
     end
 
@@ -163,7 +165,7 @@ module Fingers
     end
 
     private def apply_patterns
-      hinter.patterns = @patterns.active
+      hinter.change(@patterns.active, @patterns.hyperlinks? ? @hyperlinks : {} of Int32 => Array(Hyperlinks::Link))
       state.input = ""
       return if state.multi_matches.empty?
 

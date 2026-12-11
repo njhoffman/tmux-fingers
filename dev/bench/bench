@@ -53,7 +53,7 @@ def load_history():
 def build(directory):
     subprocess.run(["shards", "install", "--production"], cwd=directory, check=True, stdout=sys.stderr)
     # as the install wizard builds it
-    subprocess.run(["shards", "build", "--production"], cwd=directory, check=True, stdout=sys.stderr)
+    subprocess.run(["shards", "build", "--production", "--release"], cwd=directory, check=True, stdout=sys.stderr)
     return os.path.join(directory, "bin", "tmux-fingers")
 
 

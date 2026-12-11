@@ -11,7 +11,7 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 | [189](https://github.com/Morantron/tmux-fingers/pull/189) | `PANE_ID` for actions | done in 2.9.0 |
 | [188](https://github.com/Morantron/tmux-fingers/pull/188) | Easiest letters first, own alphabet, engram | the letters in 2.10.0 |
 | [185](https://github.com/Morantron/tmux-fingers/pull/185) | Teardown after a crash | done in 2.8.0, more broadly |
-| [184](https://github.com/Morantron/tmux-fingers/pull/184) | OSC 8 hyperlinks | in TODO |
+| [184](https://github.com/Morantron/tmux-fingers/pull/184) | OSC 8 hyperlinks | in 2.12.0, rewritten |
 | [183](https://github.com/Morantron/tmux-fingers/pull/183) | Homebrew in the README | not for the fork |
 | [180](https://github.com/Morantron/tmux-fingers/pull/180) (closed) | CJK width | done in 2.8.0 |
 
@@ -21,7 +21,7 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 | --- | --- | --- |
 | [187](https://github.com/Morantron/tmux-fingers/issues/187) | Full stop in paths | fixed in 2.8.0 |
 | [186](https://github.com/Morantron/tmux-fingers/issues/186) | Stranded pane | fixed in 2.8.0 and 2.9.0 |
-| [182](https://github.com/Morantron/tmux-fingers/issues/182) | OSC 8 hyperlinks | in TODO |
+| [182](https://github.com/Morantron/tmux-fingers/issues/182) | OSC 8 hyperlinks | in 2.12.0, rewritten |
 | [173](https://github.com/Morantron/tmux-fingers/issues/173) | Work outside tmux | no: built on tmux throughout |
 | [172](https://github.com/Morantron/tmux-fingers/issues/172) | Copy the line | done in 2.9.0 |
 | [169](https://github.com/Morantron/tmux-fingers/issues/169) | Candidate menu | in TODO, as a search in fzf |
@@ -49,7 +49,7 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 | xuyangy | `bbe92e92` | Batched tmux calls, listening early | the second in 2.8.0 |
 | xuyangy | `82852e86` | Hide the typed part of a hint | in TODO |
 | xuyangy | `05715cde` | 256 colors and more styles | in TODO |
-| noamsto | `46630a5c` and on | OSC 8 links over wrapped rows | in TODO |
+| noamsto | `46630a5c` and on | OSC 8 links over wrapped rows | no: tmux only tells the first row |
 | twio142 | `03f26ac6` | All bindings in one tmux call | in 2.9.0, rewritten |
 | joonhyungkimweb | `2c379000` | Draw screen rows, not joined lines | no: loses matches over wraps |
 | joonhyungkimweb | `78b0825a` | Keep the copy-mode scroll position | in 2.9.0, rewritten |

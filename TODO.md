@@ -108,9 +108,9 @@ Categories: bug feature refactor docs test chore perf
   are not hints: Tab, q/Escape/C-c, Space, and what ctrl, shift and alt do with a hint, with their configured actions.
   The key is bound, and `toggle-help` does nothing since the 2.0 rewrite (upstream #141). Any key closes it.
   Build the list from the bindings so that it cannot go stale.
-- [ ] **Hint OSC 8 hyperlinks.** (p2) [feature] (added 2026-12-11) Upstream #182, PR 184. The newest version is noamsto's
+- [x] **Hint OSC 8 hyperlinks.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 08:16) Upstream #182, PR 184. The newest version is noamsto's
   `feat/1-hint-osc-8-hyperlinks-across-hard-wrappe`, which also follows links over wrapped rows. Touches `hinter.cr`
-  where `hint-position before` does, so expect to merge by hand.
+  where `hint-position before` does. Written anew and smaller: tmux only tells the first row of a wrapped link.
 - [x] **Copy the whole line.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:38) Upstream #172: a `:copy-line:` action. `Target` already
   has the line index.
 - [x] **Give PANE_ID to actions.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:38) Upstream PR 189, two lines. `copy-push.sh` already
@@ -120,6 +120,7 @@ Categories: bug feature refactor docs test chore perf
   and adds `@fingers-alphabet-override`.
 - [x] **A mistyped letter leaves an empty screen.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:38) A letter that starts no hint hides
   them all and nothing but Escape works. Ignore it, and let Backspace take back the last letter.
+- [ ] **List hyperlinks in `tmux-fingers matches`.** (p3) [feature] (added 2026-12-11) fzx's list lacks them.
 - [ ] **Draw hints in a floating pane.** (p3) [feature] (added 2026-12-11) Upstream's `floating-panes-support` replaces
   the pane swap, and with it every stranded-pane bug. It needs a tmux fork's `new-pane`; check whether the local
   `next-3.9` has it.
@@ -138,8 +139,9 @@ Categories: bug feature refactor docs test chore perf
 
 - [x] **Track speed over time.** (p2) [test] (added 2026-12-11) (done 2026-12-11 07:33) `just bench`, with the history
   in `dev/bench/history.jsonl`.
-- [ ] **Try a release build.** (p2) [perf] (added 2026-12-11) The wizard and the benchmark build with `--production` only,
-  which does not optimize; `--release` is what upstream's downloads use. `just bench` can tell what it is worth.
+- [x] **Try a release build.** (p2) [perf] (added 2026-12-11) (done 2026-12-11 08:16) The wizard and the benchmark build with `--production` only,
+  which does not optimize; `--release` is what upstream's downloads use. It is worth 20 ms of 62 on a dense screen: used by the
+  wizard, `just bench` and the tmux config's plugins.sh.
 
 ## 5. Tests and cleanup
 

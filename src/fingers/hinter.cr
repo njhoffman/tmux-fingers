@@ -3,6 +3,7 @@ require "./config"
 require "./match_formatter"
 require "./types"
 require "./char_width"
+require "./hyperlinks"
 
 module Fingers
   struct Target
@@ -34,7 +35,8 @@ module Fingers
       huffman = Huffman.new,
       formatter = ::Fingers::MatchFormatter.new,
       reuse_hints = false,
-      hint_position = Fingers.config.hint_position
+      hint_position = Fingers.config.hint_position,
+      @hyperlinks = {} of Int32 => Array(Hyperlinks::Link),
     )
       @lines = input
       @width = width
@@ -66,8 +68,8 @@ module Fingers
       target_by_hint.each_key.any?(&.starts_with?(letters))
     end
 
-    def patterns=(patterns : Array(String))
-      @patterns = patterns
+    def change(@patterns : Array(String), @hyperlinks : Hash(Int32, Array(Hyperlinks::Link)))
+      @candidates = nil
       @pattern = nil
       @n_matches = nil
       @capture_indices = nil
@@ -97,7 +99,7 @@ module Fingers
 
     def process_line(line, line_index, ending)
       tab_positions = tab_positions_for(line)
-      result = @hint_position == "before" ? hint_before_line(line, line_index) : line.gsub(pattern) { |_m| replace($~, line_index) }
+      result = hint_line(line, line_index)
       initial_length = result.size
       result = expand_tabs(result, tab_positions)
       tab_correction = result.size - initial_length
@@ -127,89 +129,89 @@ module Fingers
       @target_by_text.clear
     end
 
-    def replace(match, line_index)
-      text = match[0]
-
-      captured_text = captured_text_for_match(match)
-      relative_capture_offset = relative_capture_offset_for_match(match, captured_text)
-
-      absolute_offset = {
-        line_index,
-        match.begin(0) + (relative_capture_offset ? relative_capture_offset[0] : 0)
-      }
-
-      hint = hint_for_text(captured_text)
-
-      # hint is longer than highlighted text, put it back in hint stack
-      if hint.size > captured_text.size
-        hints.push(hint)
-        return text
+    # Something to hint: text is what is highlighted, or with an offset, the
+    # part of it there; payload is what is copied
+    record Candidate, start : Int32, text : String, payload : String, offset : Tuple(Int32, Int32) | Nil do
+      def finish
+        start + text.size
       end
 
-      build_target(captured_text, hint, absolute_offset)
-
-      if !state.input.empty? && !hint.starts_with?(state.input)
-        return text
+      # columns there are for the hint
+      def size
+        (o = offset) ? o[1] : text.size
       end
-
-      formatter.format(
-        hint: hint,
-        highlight: text,
-        selected: state.selected_hints.includes?(hint),
-        offset: relative_capture_offset
-      )
     end
 
-    # hint_position "before": the hint takes the columns just before the
-    # captured text instead of covering its start, when those columns are free
-    # (not part of an earlier match, no tab or wide character); otherwise it is
-    # drawn over the start as with "left".
-    def hint_before_line(line, line_index) : String
+    # By line
+    getter candidates : Array(Array(Candidate)) do
+      lines.map_with_index { |line, index| candidates_in(line, index) }
+    end
+
+    def candidates_in(line, line_index) : Array(Candidate)
+      links = @hyperlinks[line_index]? || [] of Hyperlinks::Link
+      result = links.map { |link| Candidate.new(link.start, line[link.start, link.size], link.uri, nil) }
+
+      line.scan(pattern) do |match|
+        next if links.any? { |link| link.start < match.end(0) && match.begin(0) < link.finish }
+
+        payload = captured_text_for_match(match)
+        result << Candidate.new(match.begin(0), match[0], payload, relative_capture_offset_for_match(match, payload))
+      end
+
+      links.empty? ? result : result.sort_by!(&.start)
+    end
+
+    def hint_line(line, line_index) : String
       String.build do |io|
         last = 0
-        line.scan(pattern) do |m|
-          start = m.begin(0)
-          formatted, steal = replace_before(m, line_index, line[last...start])
-          io << line[last...(start - steal)] << formatted
-          last = m.end(0)
+        candidates[line_index].each do |candidate|
+          gap = line[last...candidate.start]
+          formatted, steal = replace(candidate, line_index, gap)
+          io << gap[0, gap.size - steal] << formatted
+          last = candidate.finish
         end
         io << line[last..]
       end
     end
 
-    def replace_before(match, line_index, gap) : Tuple(String, Int32)
-      text = match[0]
-      captured_text = captured_text_for_match(match)
-      relative_capture_offset = relative_capture_offset_for_match(match, captured_text)
-      rel = relative_capture_offset ? relative_capture_offset[0] : 0
+    # What to draw in the place of a candidate, and how many columns of the gap
+    # before it that takes too.
+    #
+    # hint_position "before": the hint takes the columns just before the
+    # captured text instead of covering its start, when those columns are free
+    # (not part of an earlier match, no tab or wide character); otherwise it is
+    # drawn over the start as with "left".
+    def replace(candidate, line_index, gap) : Tuple(String, Int32)
+      text = candidate.text
+      offset = candidate.offset
+      rel = offset ? offset[0] : 0
+      hint = hint_for_text(candidate.payload)
 
-      absolute_offset = {line_index, match.begin(0) + rel}
-      hint = hint_for_text(captured_text)
-
-      if hint.size > captured_text.size
+      # hint is longer than highlighted text, put it back in hint stack
+      if hint.size > candidate.size
         hints.push(hint)
         return {text, 0}
       end
 
-      build_target(captured_text, hint, absolute_offset)
+      build_target(candidate.payload, hint, {line_index, candidate.start + rel})
 
       if !state.input.empty? && !hint.starts_with?(state.input)
         return {text, 0}
       end
 
       selected = state.selected_hints.includes?(hint)
-      # Room inside the match, before its captured group, or else in the gap
-      # before the match.
-      room = rel > 0 ? text[0...rel] : gap
-      if room.size >= hint.size && room[-hint.size..].each_char.all? { |c| c != '\t' && c.bytesize < 3 }
-        formatted = formatter.format_before(
-          hint: hint, highlight: text, selected: selected,
-          offset: relative_capture_offset || {0, text.size}
-        )
-        return {formatted, rel > 0 ? 0 : hint.size}
+
+      if @hint_position == "before"
+        # Room inside the match, before its captured group, or else in the gap
+        # before the match.
+        room = rel > 0 ? text[0...rel] : gap
+        if room.size >= hint.size && room[-hint.size..].each_char.all? { |c| c != '\t' && c.bytesize < 3 }
+          formatted = formatter.format_before(hint: hint, highlight: text, selected: selected, offset: offset || {0, text.size})
+          return {formatted, rel > 0 ? 0 : hint.size}
+        end
       end
 
-      {formatter.format(hint: hint, highlight: text, selected: selected, offset: relative_capture_offset), 0}
+      {formatter.format(hint: hint, highlight: text, selected: selected, offset: offset), 0}
     end
 
     def captured_text_for_match(match)
@@ -278,29 +280,11 @@ module Fingers
     end
 
     def count_unique_matches
-      match_set = Set(String).new
-
-      lines.each do |line|
-        line.scan(pattern) do |match|
-          match_set.add(captured_text_for_match(match))
-        end
-      end
-
-      @n_matches = match_set.size
-
-      match_set.size
+      candidates.flat_map(&.map(&.payload)).to_set.size
     end
 
     def count_matches
-      result = 0
-
-      lines.each do |line|
-        line.scan(pattern) do |match|
-          result += 1
-        end
-      end
-
-      result
+      candidates.sum(&.size)
     end
 
     def tab_positions_for(line)

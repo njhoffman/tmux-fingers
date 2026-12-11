@@ -174,4 +174,46 @@ Changes not staged for commit:
       contents.should contain("yttp://www.google.com now")
     end
   end
+
+  context "with hyperlinks" do
+    plain = ::Fingers::MatchFormatter.new(
+      hint_style: "", highlight_style: "", selected_hint_style: "",
+      selected_highlight_style: "", backdrop_style: "", hint_position: "left",
+      reset_sequence: ""
+    )
+
+    run_links = ->(line : String, links : Array(Fingers::Hyperlinks::Link)) do
+      output = TextOutput.new
+      hinter = Fingers::Hinter.new(
+        input: [line], width: 60, patterns: [Fingers::BUILTIN_PATTERNS["ip"]],
+        state: ::Fingers::State.new, alphabet: ["y", "z"], output: output,
+        formatter: plain, hint_position: "left", reuse_hints: true,
+        hyperlinks: {0 => links}
+      )
+      hinter.run
+      {output.contents, hinter}
+    end
+
+    it "hints the text and gives the link, between matches" do
+      contents, hinter = run_links.call("10.0.0.1 docs 10.0.0.1", [Fingers::Hyperlinks::Link.new(9, 4, "http://a/")])
+
+      contents.should contain("z0.0.0.1 yocs z0.0.0.1")
+      hinter.lookup("y").not_nil!.text.should eq "http://a/"
+      hinter.lookup("y").not_nil!.offset.should eq({0, 9})
+    end
+
+    it "wins over a match it overlaps" do
+      contents, hinter = run_links.call("10.0.0.1 x", [Fingers::Hyperlinks::Link.new(0, 8, "http://a/")])
+
+      contents.should contain("y0.0.0.1 x")
+      hinter.lookup("y").not_nil!.text.should eq "http://a/"
+    end
+
+    it "is left out when turned off" do
+      _, hinter = run_links.call("docs", [Fingers::Hyperlinks::Link.new(0, 4, "http://a/")])
+      hinter.change([] of String, {} of Int32 => Array(Fingers::Hyperlinks::Link))
+      hinter.run
+      hinter.lookup("y").should be_nil
+    end
+  end
 end

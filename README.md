@@ -100,6 +100,7 @@ NOTE: for changes to take effect, you'll need to source again your `.tmux.conf` 
 * [@fingers-enabled-builtin-patterns](#fingers-enabled-builtin-patterns)
 * [@fingers-use-system-clipboard](#fingers-use-system-clipboard)
 * [@fingers-enable-bindings](#fingers-enable-bindings)
+* [@fingers-hyperlinks](#fingers-hyperlinks)
 
 Recipes:
 
@@ -301,6 +302,14 @@ A list of comma separated pattern names. Built-in patterns are the following:
 
 Whether to use the system clipboard when copying matches. If set to `0`,
 tmux-fingers will only copy matches to the tmux buffer.
+
+## @fingers-hyperlinks
+
+`default: 1`
+
+Hint hyperlinks (OSC 8): text whose link is not on the screen, as `ls --hyperlink` prints. The hint is on the text, and
+picking it gives the link. `--patterns hyperlink` hints only these. A link wrapped over several rows is hinted on its
+first one.
 
 ## @fingers-enable-bindings
 

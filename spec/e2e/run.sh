@@ -272,6 +272,28 @@ check "a line that reads cmd-end changes nothing" eval 'screen | grep -q "line-"
 press Escape
 check "and fingers mode ends" restored
 
+# Hyperlinks
+links="$E2E_TMP/links.txt"
+printf '\033[31msee \033]8;;https://example.com/a?b;c\033\\the docs\033]8;;\033\\ and 10.11.12.13\033[0m\n' > "$links"
+e2e_start "$links"
+enter_fingers --patterns hyperlink
+check "a hyperlink is hinted" eval 'screen | grep -q "^see [a-z]he docs and 10"'
+press "$(screen | sed -n 's/^see \(.\)he docs.*/\1/p')"
+wait_for ran
+check_eq "a hyperlink gives its link" "https://example.com/a?b;c" "$(cat "$E2E_TMP/action-stdin")"
+restored
+enter_fingers
+check "hyperlinks are hinted with the patterns" eval 'screen | grep -q "^see [a-z]he docs and [a-z]0"'
+press ,
+press "$(pattern_key hyperlink)"
+check "hyperlinks can be turned off" eval 'screen | grep -q "^see the docs and [a-z]0"'
+press q q
+restored
+e2e_start "$links" @fingers-hyperlinks 0
+enter_fingers
+check "@fingers-hyperlinks 0 leaves them out" eval 'screen | grep -q "^see the docs and [a-z]0"'
+press Escape
+
 # Notification
 e2e_start "$few" @fingers-show-copied-notification 1
 inner set -g status on

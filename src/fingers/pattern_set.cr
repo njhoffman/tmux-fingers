@@ -12,6 +12,9 @@ module Fingers
 
     SAVED_PATH = Dirs::STATE / (running_in_specs? ? "off-patterns-#{Process.pid}.json" : "off-patterns.json")
 
+    # Not a pattern, but turned on and off like one: the links on the screen
+    HYPERLINK = "hyperlink"
+
     getter all : Hash(String, String)
     getter off : Set(String)
 
@@ -27,7 +30,7 @@ module Fingers
     end
 
     def active : Array(String)
-      active_by_name.values
+      active_by_name.values.reject(&.empty?)
     end
 
     def active_by_name : Hash(String, String)
@@ -36,6 +39,10 @@ module Fingers
 
     def on?(name) : Bool
       !off.includes?(name)
+    end
+
+    def hyperlinks? : Bool
+      all[HYPERLINK]? == "" && on?(HYPERLINK)
     end
 
     def toggle(name)

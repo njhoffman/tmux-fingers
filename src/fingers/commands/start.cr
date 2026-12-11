@@ -1,6 +1,7 @@
 require "cling"
 require "./base"
 require "../hinter"
+require "../hyperlinks"
 require "../view"
 require "../state"
 require "../saved_state"
@@ -136,13 +137,20 @@ module Fingers::Commands
       end
     end
 
+    private def all_patterns : Hash(String, String)
+      return Fingers.config.patterns unless Fingers.config.hyperlinks
+
+      # a pattern of that name wins
+      {PatternSet::HYPERLINK => ""}.merge(Fingers.config.patterns)
+    end
+
     private def patterns_from_options(pattern_names_option : String)
       pattern_names = pattern_names_option.split(",")
 
       result = {} of String => String
 
       pattern_names.each do |pattern_name|
-        pattern = Fingers.config.patterns[pattern_name]?
+        pattern = all_patterns[pattern_name]?
         if pattern
           result[pattern_name] = pattern
         else
@@ -172,7 +180,7 @@ module Fingers::Commands
 
       start_time, session_id, off_patterns = "#{lines[2]?}  ".split(" ", 3)
       @session_id = session_id
-      @patterns = PatternSet.new(Fingers.config.patterns, off_patterns.strip)
+      @patterns = PatternSet.new(all_patterns, off_patterns.strip)
 
       @saved = SavedState.new(start_time, lines[0]?.try(&.presence), lines[1]?.try(&.presence), key_table)
     end
@@ -357,6 +365,7 @@ module Fingers::Commands
       Fingers::Hinter.new(
         input: pane_contents,
         patterns: @patterns.active,
+        hyperlinks: @patterns.hyperlinks? ? capture[1] : {} of Int32 => Array(Hyperlinks::Link),
         width: target_pane.pane_width.to_i,
         state: state,
         output: pane_printer,
@@ -364,8 +373,12 @@ module Fingers::Commands
       )
     end
 
-    private getter pane_contents : Array(String) do
-      tmux.capture_pane(target_pane, join: mode != "jump").split("\n")
+    private getter capture : Tuple(Array(String), Hash(Int32, Array(Hyperlinks::Link))) do
+      Hyperlinks.parse(tmux.capture_pane(target_pane, join: mode != "jump", escapes: Fingers.config.hyperlinks))
+    end
+
+    private def pane_contents : Array(String)
+      capture[0]
     end
 
     private getter view : View do
@@ -377,6 +390,7 @@ module Fingers::Commands
         tmux: tmux,
         mode: mode,
         patterns: @patterns,
+        hyperlinks: capture[1],
         session_id: @session_id,
         actions: {
           "main"  => @main_action || Fingers.config.main_action,

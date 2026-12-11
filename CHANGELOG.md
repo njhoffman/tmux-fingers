@@ -6,6 +6,17 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-11
+
+### Added
+
+- Hyperlinks (OSC 8) get hints: text whose link is not on the screen, as `ls --hyperlink` prints. Picking one gives the
+  link. `@fingers-hyperlinks 0` turns them off, as does `,` in fingers mode.
+
+### Changed
+
+- The install wizard makes an optimized build: a screen full of matches starts a third faster. It takes half a minute.
+
 ## [2.11.0] - 2026-12-11
 
 ### Added
