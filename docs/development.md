@@ -24,13 +24,14 @@ just lint
 ## Benchmarks
 
 ```
-just bench                  # time the working tree, compare with the last run
+just bench                  # time the working tree next to the last recorded commit
 just bench --save           # and record it, once the change is committed
 just bench 2.7.1 njhoffman  # time other commits, tags or branches
+just bench --against v2.13.1
 just bench-history [CASE]
 ```
 
-Needs hyperfine and jq. Each case runs in a private tmux server of 200x50:
+Each case runs in a private tmux server of 200x50:
 
 | Case | What |
 | --- | --- |
@@ -39,12 +40,17 @@ Needs hyperfine and jq. Each case runs in a private tmux server of 200x50:
 | `start-dense-cold` | The same, without the cached hints |
 | `start-wide` | The same, CJK text and tabs, which resizes the window |
 | `load-config` | Reading the options and binding the keys |
+| `whole-use` | Key press to hints, and out again with the exit key |
 
-Runs are kept in `dev/bench/history.jsonl`, in git, and compared only with runs
-on the same processor. A case counts as slower when its median is up by more
-than 10% and by more than chance explains; `just bench` then exits with 1. Save
-a run after any change to speed, and with each minor release. A busy machine
-gives noisy numbers: `load` in the record says how busy it was.
+Both versions are timed now, in turn: a run of one, a run of the other. The same
+binary can differ by 10 ms from one minute to the next, so times taken apart say
+little. A case counts as slower when its runs are more than 5% slower than those
+next to them, and by more than chance explains; `just bench` then exits with 1.
+Binaries of other commits are kept in `~/.cache/tmux-fingers-bench`.
+
+`--save` adds the run to `dev/bench/history.jsonl`, in git, with the change
+against the commit it was timed next to. Save one after any change to speed, and
+with each minor release.
 
 Do not run upstream's `dev/benchmark.cr`: it kills your tmux server.
 

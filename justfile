@@ -20,9 +20,9 @@ e2e: build
 # Check the formatting of the Crystal sources and the shell scripts
 lint:
     -crystal tool format --check src spec dev
-    shellcheck -x -P SCRIPTDIR spec/e2e/*.sh dev/bench/*.sh
+    shellcheck -x -P SCRIPTDIR spec/e2e/*.sh
 
-# Time the working tree (or REFs) against the last recorded run; --save records it
+# Time the working tree (or REFs) next to the last recorded commit; --save records it
 bench *ARGS:
     dev/bench/bench run {{ ARGS }}
 

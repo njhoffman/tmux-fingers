@@ -4,13 +4,16 @@
 Usage:
   dev/bench/bench [run] [--save] [--runs N]   time the working tree and compare
   dev/bench/bench run REF... [--save]         time other commits, tags or branches
+  dev/bench/bench run [REF] --against REF     compare with that commit
   dev/bench/bench history [CASE]              every recorded run on this machine
 
-A run is compared with the last one recorded on the same machine for another
-commit. A case is a regression when its median is slower by more than
---threshold percent (10) and by more than chance explains (three standard
-errors of the two medians); then the exit status is 1. --save adds the run to dev/bench/history.jsonl (commit
-it); a working tree with changes is not saved. Times are milliseconds.
+What is timed is compared with the last commit recorded on the same machine, or
+with --against. Both are timed now and in turn, a run of one and a run of the
+other, so that a busy machine slows both. A case is a regression when its runs
+are slower than those next to them by more than --threshold percent (5) and by
+more than chance explains (three standard errors); then the exit status is 1.
+--save adds the run to dev/bench/history.jsonl (commit it); a working tree with
+changes is not saved. Times are milliseconds.
 """
 
 import argparse
@@ -19,11 +22,16 @@ import json
 import math
 import os
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import measure  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(HERE))
 HISTORY = os.environ.get("FINGERS_BENCH_HISTORY", os.path.join(HERE, "history.jsonl"))
 # What ends up in the binary
@@ -57,65 +65,84 @@ def build(directory):
     return os.path.join(directory, "bin", "tmux-fingers")
 
 
-def measure(directory, runs):
-    binary = build(directory)
-    print(f"timing {binary} ...", file=sys.stderr)
+def built_ref(ref):
+    """The binary of a commit, built once."""
+    commit = output("git", "rev-parse", "--verify", "--quiet", "--short=9", f"{ref}^{{commit}}")
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    binary = os.path.join(cache, "tmux-fingers-bench", commit, "tmux-fingers")
+    if not os.path.exists(binary):
+        directory = tempfile.mkdtemp(prefix="fingers-bench-")
+        tree = os.path.join(directory, "tree")
+        try:
+            output("git", "worktree", "add", "--detach", tree, commit)
+            os.makedirs(os.path.dirname(binary), exist_ok=True)
+            shutil.copy2(build(tree), binary + ".new")
+            os.rename(binary + ".new", binary)
+        finally:
+            subprocess.run(["git", "worktree", "remove", "--force", tree], cwd=ROOT, stderr=subprocess.DEVNULL)
+            shutil.rmtree(directory, ignore_errors=True)
+    return commit, binary
+
+
+def record_of(commit, binary, times, runs):
     return {
         "date": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "version": output(binary, "version"),
-        "commit": output("git", "rev-parse", "--short=9", "HEAD", cwd=directory),
+        "commit": commit,
         "machine": machine(),
         "tmux": output("tmux", "-V").split()[-1],
         "crystal": output("crystal", "--version").split()[1],
         "load": round(os.getloadavg()[0], 1),
         "runs": runs,
-        "cases": json.loads(output(os.path.join(HERE, "run.sh"), binary, str(runs))),
+        "cases": {case: summary(values) for case, values in times.items()},
     }
 
 
-def measure_ref(ref, runs):
-    directory = tempfile.mkdtemp(prefix="fingers-bench-")
-    tree = os.path.join(directory, "tree")
-    try:
-        output("git", "worktree", "add", "--detach", tree, ref)
-        return measure(tree, runs)
-    finally:
-        subprocess.run(["git", "worktree", "remove", "--force", tree], cwd=ROOT, stderr=subprocess.DEVNULL)
-        shutil.rmtree(directory, ignore_errors=True)
+def summary(values):
+    figures = {
+        "median": statistics.median(values),
+        "mean": statistics.mean(values),
+        "stddev": statistics.stdev(values) if len(values) > 1 else 0.0,
+        "min": min(values),
+    }
+    return {name: round(value, 2) for name, value in figures.items()} | {"runs": len(values)}
 
 
-def baseline(record, history):
-    same = [old for old in history if old["machine"] == record["machine"] and old["commit"] != record["commit"]]
+def baseline(commit, history):
+    """The commit to compare with: the last recorded one on this machine."""
+    same = [old["commit"] for old in history if old["machine"] == machine() and old["commit"] != commit]
     return same[-1] if same else None
 
 
-def median_error(case):
-    """The standard error of the median, as for normally spread times."""
-    return 1.253 * case["stddev"] / math.sqrt(case["runs"])
+def difference(new, old):
+    """How much slower the runs are than those next to them: the median, its
+    standard error (from the median deviation, as single runs can be far out)
+    and the median as a percentage."""
+    pairs = [mine - other for mine, other in zip(new, old)]
+    middle = statistics.median(pairs)
+    spread = 1.4826 * statistics.median(abs(pair - middle) for pair in pairs)
+    return middle, 1.253 * spread / math.sqrt(len(pairs)), middle / statistics.median(old) * 100
 
 
-def is_regression(new, old, threshold):
-    slower = new["median"] - old["median"]
-    chance = 3 * math.hypot(median_error(new), median_error(old))
-    return slower > old["median"] * threshold / 100 and slower > chance
+def verdict(new, old, threshold):
+    middle, error, percent = difference(new, old)
+    if abs(percent) <= threshold or abs(middle) <= 3 * error:
+        return ""
+    return "SLOWER" if middle > 0 else "faster"
 
 
-def report(record, old, threshold):
+def report(name, against, times, old_times, threshold):
     """Prints the comparison; the names of the cases that got slower."""
-    against = f"against {old['version']} {old['commit']} ({old['date'][:10]})" if old else "nothing to compare with yet"
-    print(f"\n{record['version']} {record['commit']}, {against}")
+    print(f"\n{name}, {f'against {against}' if against else 'nothing to compare with yet'}")
     regressions = []
-    for case, new in record["cases"].items():
-        line = f"  {case:<18}{new['median']:>9.2f} ms  ±{new['stddev']:>6.2f}"
-        before = old["cases"].get(case) if old else None
-        if before:
-            line += f"  {(new['median'] / before['median'] - 1) * 100:>+7.1f}%"
-            if is_regression(new, before, threshold):
+    for case, values in times.items():
+        line = f"  {case:<18}{statistics.median(values):>9.2f} ms"
+        if old_times:
+            found = verdict(values, old_times[case], threshold)
+            line += f"  was {statistics.median(old_times[case]):>9.2f} ms  {difference(values, old_times[case])[2]:>+7.1f}%  {found}"
+            if found == "SLOWER":
                 regressions.append(case)
-                line += "  SLOWER"
-            elif is_regression(before, new, threshold):
-                line += "  faster"
-        print(line)
+        print(line.rstrip())
     return regressions
 
 
@@ -123,13 +150,32 @@ def run(args):
     history = load_history()
     regressions = []
     for ref in args.refs or [None]:
-        record = measure_ref(ref, args.runs) if ref else measure(ROOT, args.runs)
-        regressions += report(record, baseline(record, history), args.threshold)
+        if ref:
+            commit, binary = built_ref(ref)
+        else:
+            commit, binary = output("git", "rev-parse", "--short=9", "HEAD"), build(ROOT)
+
+        against = args.against or baseline(commit, history)
+        old_binary = None
+        if against:
+            against, old_binary = built_ref(against)
+
+        print(f"timing {args.runs} runs of each case ...", file=sys.stderr)
+        times = measure.measure([binary] + ([old_binary] if old_binary else []), args.runs)
+        record = record_of(commit, binary, times[0], args.runs)
+        old_times = times[1] if old_binary else None
+        old_name = f"{output(old_binary, 'version')} {against}" if old_binary else None
+        regressions += report(f"{record['version']} {commit}", old_name, times[0], old_times, args.threshold)
+
         if not args.save:
             continue
         if not ref and output("git", "status", "--porcelain", "--", *SOURCES):
             print("not saved: the sources have uncommitted changes", file=sys.stderr)
             continue
+        if old_times:
+            record["against"] = against
+            for case, figures in record["cases"].items():
+                figures["change"] = round(difference(times[0][case], old_times[case])[2], 1)
         with open(HISTORY, "a") as out:
             out.write(json.dumps(record) + "\n")
         history.append(record)
@@ -154,7 +200,11 @@ def show_history(args):
         row = f"{record['date'][:10]:<12}{record['version']:<10}{record['commit']:<11}"
         for case in cases:
             value = record["cases"].get(case)
-            row += f"{value['median']:>15.2f} ms" if value else f"{'-':>18}"
+            text = f"{value['median']:.2f} ms" if value else "-"
+            if value and "change" in value:
+                # against the commit it was timed next to
+                text += f" {value['change']:+.0f}%"
+            row += f"{text:>18}"
         print(row)
     return 0
 
@@ -166,7 +216,8 @@ def main(argv):
     run_parser.add_argument("refs", nargs="*", metavar="REF")
     run_parser.add_argument("--save", action="store_true")
     run_parser.add_argument("--runs", type=int, default=60)
-    run_parser.add_argument("--threshold", type=float, default=10)
+    run_parser.add_argument("--threshold", type=float, default=5)
+    run_parser.add_argument("--against", metavar="REF")
     history_parser = commands.add_parser("history")
     history_parser.add_argument("case", nargs="?")
     if not argv or (argv[0].startswith("-") and argv[0] not in ("-h", "--help")):
