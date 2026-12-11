@@ -13,9 +13,8 @@ Categories: bug feature refactor docs test chore perf
 
 ## 1. Release and install
 
-- [ ] **Roll 2.8.0 out to the live plugin.** (p1) [chore] (added 2026-12-11) The fixes are committed, not running.
-  `~/.config/tmux/plugins/tmux-fingers` is a submodule pinned to the pushed `njhoffman` branch: push, update the
-  gitlink, `shards build` there. Until then, cancelling part-way through a hint still runs the action.
+- [x] **Roll 2.9.0 out to the live plugin, here and on charon.** (p1) [chore] (added 2026-12-11) (done 2026-12-11 07:41)
+  Tmux config 0.69.0 pins it; built and reloaded on both.
 - [ ] **The install wizard downloads upstream's binary.** (p1) [bug] (added 2026-12-11) **Decision.** `install-wizard.sh`
   fetches the newest Morantron release (or brew formula). That binary knows neither `hint-position before` nor
   `:jump:`, so `load-config` rejects the whole config. It appears whenever `shard.yml` is newer than the binary.
