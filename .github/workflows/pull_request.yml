@@ -44,9 +44,11 @@ jobs:
 
       - name: Run end-to-end checks
         run: |
-          sudo /opt/use-tmux.sh 3.6a
           shards build
-          spec/e2e/run.sh
+          for version in 3.0a 3.1c 3.2a 3.3a 3.4 3.5a 3.6a; do
+            echo "tmux $version"
+            (PATH="/opt/tmux-$version:$PATH" spec/e2e/run.sh)
+          done
 
   benchmark:
     # compares with upstream's develop
