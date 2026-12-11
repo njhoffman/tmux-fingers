@@ -21,6 +21,33 @@ just lint
 - A fix to anything that involves keys, panes or teardown gets an end-to-end
   check: unit specs cannot see those.
 
+## Benchmarks
+
+```
+just bench                  # time the working tree, compare with the last run
+just bench --save           # and record it, once the change is committed
+just bench 2.7.1 njhoffman  # time other commits, tags or branches
+just bench-history [CASE]
+```
+
+Needs hyperfine and jq. Each case runs in a private tmux server of 200x50:
+
+| Case | What |
+| --- | --- |
+| `start-sparse` | Key press to hints on screen, two matches |
+| `start-dense` | The same, about 600 matches |
+| `start-dense-cold` | The same, without the cached hints |
+| `start-wide` | The same, CJK text and tabs, which resizes the window |
+| `load-config` | Reading the options and binding the keys |
+
+Runs are kept in `dev/bench/history.jsonl`, in git, and compared only with runs
+on the same processor. A case counts as slower when its median is up by more
+than 10% and by more than chance explains; `just bench` then exits with 1. Save
+a run after any change to speed, and with each minor release. A busy machine
+gives noisy numbers: `load` in the record says how busy it was.
+
+Do not run upstream's `dev/benchmark.cr`: it kills your tmux server.
+
 ## Where things are
 
 | Path | What |

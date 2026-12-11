@@ -134,9 +134,14 @@ Categories: bug feature refactor docs test chore perf
 ## 4. Speed
 
 - [ ] **load-config starts about 90 tmux processes.** (p2) [perf] (added 2026-12-11) One per key, plus one per option,
-  twice. twio142 03f26ac6 writes them to a file and sources it once; that author measured close to a second.
+  twice. twio142 03f26ac6 writes them to a file and sources it once; 0.99 s here (`just bench`, 2.8.0).
 - [ ] **start makes a dozen tmux calls in a row.** (p3) [perf] (added 2026-12-11) xuyangy bbe92e92 batches them. The
   listening part of that commit is in 2.8.0.
+
+- [x] **Track speed over time.** (p2) [test] (added 2026-12-11) (done 2026-12-11 07:33) `just bench`, with the history
+  in `dev/bench/history.jsonl`.
+- [ ] **Try a release build.** (p2) [perf] (added 2026-12-11) The wizard and the benchmark build with `--production` only,
+  which does not optimize; `--release` is what upstream's downloads use. `just bench` can tell what it is worth.
 
 ## 5. Tests and cleanup
 

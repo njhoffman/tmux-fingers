@@ -228,11 +228,6 @@ class Tmux
     exec(Process.quote(["switch-client", "-T", table || "root"]))
   end
 
-  # The values printed by each of the show-options commands, nil when empty
-  def show_options(*commands : String) : Array(String | Nil)
-    commands.to_a.map { |command| exec(command).chomp.presence }
-  end
-
   # Text as it is, for commands that expand formats and strftime sequences
   def self.escape_format(text : String)
     text.gsub("#", "##").gsub("%", "%%")

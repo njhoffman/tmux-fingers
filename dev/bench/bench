@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Benchmarks of tmux-fingers, kept over time.
+
+Usage:
+  dev/bench/bench [run] [--save] [--runs N]   time the working tree and compare
+  dev/bench/bench run REF... [--save]         time other commits, tags or branches
+  dev/bench/bench history [CASE]              every recorded run on this machine
+
+A run is compared with the last one recorded on the same machine for another
+commit. A case is a regression when its median is slower by more than
+--threshold percent (10) and by more than chance explains (three standard
+errors of the two medians); then the exit status is 1. --save adds the run to dev/bench/history.jsonl (commit
+it); a working tree with changes is not saved. Times are milliseconds.
+"""
+
+import argparse
+import datetime
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+HISTORY = os.environ.get("FINGERS_BENCH_HISTORY", os.path.join(HERE, "history.jsonl"))
+# What ends up in the binary
+SOURCES = ["src", "shard.yml", "shard.lock"]
+
+
+def output(*command, cwd=ROOT):
+    return subprocess.run(command, cwd=cwd, check=True, text=True, stdout=subprocess.PIPE).stdout.strip()
+
+
+def machine():
+    """The processor: enough to tell machines apart without naming them."""
+    with open("/proc/cpuinfo") as info:
+        for line in info:
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    return "unknown"
+
+
+def load_history():
+    if not os.path.exists(HISTORY):
+        return []
+    with open(HISTORY) as lines:
+        return [json.loads(line) for line in lines if line.strip()]
+
+
+def build(directory):
+    subprocess.run(["shards", "install", "--production"], cwd=directory, check=True, stdout=sys.stderr)
+    # as the install wizard builds it
+    subprocess.run(["shards", "build", "--production"], cwd=directory, check=True, stdout=sys.stderr)
+    return os.path.join(directory, "bin", "tmux-fingers")
+
+
+def measure(directory, runs):
+    binary = build(directory)
+    print(f"timing {binary} ...", file=sys.stderr)
+    return {
+        "date": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "version": output(binary, "version"),
+        "commit": output("git", "rev-parse", "--short=9", "HEAD", cwd=directory),
+        "machine": machine(),
+        "tmux": output("tmux", "-V").split()[-1],
+        "crystal": output("crystal", "--version").split()[1],
+        "load": round(os.getloadavg()[0], 1),
+        "runs": runs,
+        "cases": json.loads(output(os.path.join(HERE, "run.sh"), binary, str(runs))),
+    }
+
+
+def measure_ref(ref, runs):
+    directory = tempfile.mkdtemp(prefix="fingers-bench-")
+    tree = os.path.join(directory, "tree")
+    try:
+        output("git", "worktree", "add", "--detach", tree, ref)
+        return measure(tree, runs)
+    finally:
+        subprocess.run(["git", "worktree", "remove", "--force", tree], cwd=ROOT, stderr=subprocess.DEVNULL)
+        shutil.rmtree(directory, ignore_errors=True)
+
+
+def baseline(record, history):
+    same = [old for old in history if old["machine"] == record["machine"] and old["commit"] != record["commit"]]
+    return same[-1] if same else None
+
+
+def median_error(case):
+    """The standard error of the median, as for normally spread times."""
+    return 1.253 * case["stddev"] / math.sqrt(case["runs"])
+
+
+def is_regression(new, old, threshold):
+    slower = new["median"] - old["median"]
+    chance = 3 * math.hypot(median_error(new), median_error(old))
+    return slower > old["median"] * threshold / 100 and slower > chance
+
+
+def report(record, old, threshold):
+    """Prints the comparison; the names of the cases that got slower."""
+    against = f"against {old['version']} {old['commit']} ({old['date'][:10]})" if old else "nothing to compare with yet"
+    print(f"\n{record['version']} {record['commit']}, {against}")
+    regressions = []
+    for case, new in record["cases"].items():
+        line = f"  {case:<18}{new['median']:>9.2f} ms  ±{new['stddev']:>6.2f}"
+        before = old["cases"].get(case) if old else None
+        if before:
+            line += f"  {(new['median'] / before['median'] - 1) * 100:>+7.1f}%"
+            if is_regression(new, before, threshold):
+                regressions.append(case)
+                line += "  SLOWER"
+            elif is_regression(before, new, threshold):
+                line += "  faster"
+        print(line)
+    return regressions
+
+
+def run(args):
+    history = load_history()
+    regressions = []
+    for ref in args.refs or [None]:
+        record = measure_ref(ref, args.runs) if ref else measure(ROOT, args.runs)
+        regressions += report(record, baseline(record, history), args.threshold)
+        if not args.save:
+            continue
+        if not ref and output("git", "status", "--porcelain", "--", *SOURCES):
+            print("not saved: the sources have uncommitted changes", file=sys.stderr)
+            continue
+        with open(HISTORY, "a") as out:
+            out.write(json.dumps(record) + "\n")
+        history.append(record)
+    if regressions:
+        print(f"\nslower: {', '.join(dict.fromkeys(regressions))}")
+    return 1 if regressions else 0
+
+
+def show_history(args):
+    records = [record for record in load_history() if record["machine"] == machine()]
+    if not records:
+        print("nothing recorded on this machine yet: dev/bench/bench run --save")
+        return 0
+    cases = list(dict.fromkeys(case for record in records for case in record["cases"]))
+    if args.case:
+        if args.case not in cases:
+            print(f"no case {args.case}; there are: {', '.join(cases)}", file=sys.stderr)
+            return 2
+        cases = [args.case]
+    print(f"{'date':<12}{'version':<10}{'commit':<11}" + "".join(f"{case:>18}" for case in cases))
+    for record in records:
+        row = f"{record['date'][:10]:<12}{record['version']:<10}{record['commit']:<11}"
+        for case in cases:
+            value = record["cases"].get(case)
+            row += f"{value['median']:>15.2f} ms" if value else f"{'-':>18}"
+        print(row)
+    return 0
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command")
+    run_parser = commands.add_parser("run")
+    run_parser.add_argument("refs", nargs="*", metavar="REF")
+    run_parser.add_argument("--save", action="store_true")
+    run_parser.add_argument("--runs", type=int, default=60)
+    run_parser.add_argument("--threshold", type=float, default=10)
+    history_parser = commands.add_parser("history")
+    history_parser.add_argument("case", nargs="?")
+    if not argv or (argv[0].startswith("-") and argv[0] not in ("-h", "--help")):
+        argv = ["run", *argv]
+    args = parser.parse_args(argv)
+    return show_history(args) if args.command == "history" else run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -150,14 +150,20 @@ module Fingers::Commands
     end
 
     private def track_tmux_state
-      @last_pane_id = tmux.exec("display-message -t '{last}' -p '\#{pane_id}'").chomp.presence
+      # One tmux call, as each adds milliseconds to the start. The prefixes are
+      # the global values, not \#{prefix}: they are restored globally, so a
+      # session's own prefix would become everybody's. The pane comes last, as
+      # tmux stops there when there is no last pane.
+      lines = tmux.exec(
+        "show -gqv prefix \\; show -gqv prefix2 \\; show -qv key-table \\; display-message -t '{last}' -p '\#{pane_id}'"
+      ).lines
 
-      # The global values, not \#{prefix}: they are restored globally, so a
-      # session's own prefix would become everybody's.
-      prefix, prefix2, key_table = tmux.show_options("show -gqv prefix", "show -gqv prefix2", "show -qv key-table")
+      @original_options["prefix"] = lines[0] if lines[0]?
+      @original_options["prefix2"] = lines[1] if lines[1]?
 
-      @original_options["prefix"] = prefix if prefix
-      @original_options["prefix2"] = prefix2 if prefix2
+      rest = lines.skip(2).reject(&.empty?)
+      @last_pane_id = rest.find(&.starts_with?("%"))
+      key_table = rest.find { |line| !line.starts_with?("%") }
 
       # "fingers" is what a killed run left behind
       @session_key_table = key_table unless key_table == "fingers"

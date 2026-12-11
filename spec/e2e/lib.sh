@@ -18,8 +18,8 @@ inner() { tmux -S "$E2E_INNER" "$@"; }
 outer() { tmux -S "$E2E_OUTER" "$@"; }
 
 e2e_stop() {
-  inner kill-server 2> /dev/null
-  outer kill-server 2> /dev/null
+  inner kill-server 2> /dev/null || true
+  outer kill-server 2> /dev/null || true
   return 0
 }
 trap 'e2e_stop; rm -rf "$E2E_TMP"' EXIT

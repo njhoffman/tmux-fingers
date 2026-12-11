@@ -6,6 +6,12 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-11
+
+### Added
+
+- `just bench` times tmux-fingers and compares it with the last recorded run; `just bench-history` lists them all.
+
 ## [2.8.0] - 2026-12-11
 
 ### Added

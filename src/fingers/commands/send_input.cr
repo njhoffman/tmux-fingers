@@ -24,7 +24,7 @@ module Fingers::Commands
     # swallowed: give the keyboard back.
     private def leave_fingers_mode
       tmux = Tmux.new("3.3a")
-      stuck = tmux.show_options("show -qv key-table").first == "fingers"
+      stuck = tmux.exec("show -qv key-table").chomp == "fingers"
       tmux.restore_key_table(nil)
 
       tmux.display_message("[tmux-fingers] not running any more: reload your tmux.conf to get the prefix key back", 5000) if stuck

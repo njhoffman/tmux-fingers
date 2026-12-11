@@ -17,6 +17,8 @@ of Morantron/tmux-fingers.
 
 - `just test`: unit specs, then the end-to-end checks. Run it before committing.
 - `just build`, `just spec FILE`, `just e2e`, `just lint`.
+- `just bench` compares speed with the last recorded run; `--save` records one.
+  Never run `dev/benchmark.cr` outside Docker: it kills the user's tmux server.
 - `make test` is upstream's Docker way; not needed.
 
 More in `docs/development.md`. Other people's fixes and features worth taking
