@@ -1,5 +1,5 @@
 ---
-version: 2.7.1
+version: 2.8.0
 name: fingers
 authors:
 - Jorge Morante <jorge@morante.eu>
@@ -10,8 +10,6 @@ dependencies:
   cling:
     github: devnote-dev/cling
     version: '>= 3.0.0'
-  xdg_base_directory:
-    github: tijn/xdg_base_directory
   tablo:
     github: hutou/tablo
 crystal: 1.19

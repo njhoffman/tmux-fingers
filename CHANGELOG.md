@@ -1,3 +1,40 @@
+# Changelog
+
+The fork's versions are tagged `vX.Y.Z` and follow
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). From 2.7.1 down, the
+entries are upstream's.
+
+## [Unreleased]
+
+## [2.8.0] - 2026-12-11
+
+### Added
+
+- `@fingers-hint-position before` draws the hint in the column before the match instead of over its first letter.
+- The `:jump:` action puts the copy-mode cursor on the match.
+
+### Changed
+
+- The install wizard only shows up when the plugin is newer than the binary.
+- `@fingers-show-copied-notification` is off unless set, as documented.
+- State is kept under `XDG_STATE_HOME`. It used to follow `XDG_DATA_HOME`.
+
+### Fixed
+
+- Leaving part-way through a hint, or multi mode with `q`, no longer runs the action with an empty match. That could
+  empty the clipboard or paste the last buffer.
+- An error, or a signal to tmux-fingers, no longer leaves your pane hidden and your keys dead. If it is killed outright,
+  the next key gives the keyboard back.
+- A prefix set for one session no longer becomes the prefix of all of them.
+- A hint typed right after starting is no longer lost.
+- Jump mode lands on the match when the first line on screen is empty.
+- Lines with CJK text or emoji no longer push the screen up.
+- Paths and URLs leave out the full stop or comma after them.
+- The copied notification shows up when turned on.
+- Copying under X uses xclip or xsel even when wl-copy is installed.
+- Actions run when the pane's directory has been deleted.
+- An empty `@fingers-pattern-N` no longer turns off every hint.
+
 ## 2.7.1 - 09 Jun 2026
 
 * fix parsing of @fingers-enabled-builtin-patterns ( Fixes #176 )

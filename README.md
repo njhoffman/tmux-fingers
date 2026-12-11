@@ -2,6 +2,11 @@
 
 ![demo](https://github.com/Morantron/tmux-fingers/assets/3304507/cafe8877-1c98-41b1-bb65-b72129fea701)
 
+> Nick Hoffman's fork of [Morantron/tmux-fingers](https://github.com/Morantron/tmux-fingers), on the `njhoffman`
+> branch. It adds [hints before the match](#fingers-hint-position) and the `:jump:` [action](#fingers-main-action), and
+> fixes a number of bugs: see the [changelog](CHANGELOG.md). Build it from source; the binaries the wizard and brew
+> offer are upstream's. [Development notes](docs/development.md).
+
 # Usage
 
 Press ( <kbd>prefix</kbd> + <kbd>F</kbd> ) to enter **[fingers]** mode, it will highlight relevant stuff in the current
@@ -164,13 +169,14 @@ This command will also receive the following:
 
   * `MODIFIER`: environment variable set to `ctrl`, `alt`, or `shift` specififying which modifier was used when selecting the match.
   * `HINT`: environment variable the selected letter hint itself ( ex: `q`, `as`, etc... ).
-  * `stdin`: copied text will be piped to `@fingers-copy-command`.
+  * `stdin`: the match.
 
 You can also use the following special values:
 
 * `:paste:` Copy the the match and paste it automatically.
 * `:copy:` Uses built-in system clipboard integration to copy the match.
 * `:open:` Uses built-in open file integration to open the file ( opens URLs in default browser, files in OS file navigator, etc ).
+* `:jump:` Enter copy mode with the cursor on the match.
 
 ## @fingers-ctrl-action
 
@@ -228,8 +234,11 @@ Format for selected matches in multimode.
 
 `default: "left"`
 
-Control the position where the hint is rendered. Possible values are `"left"`
-and `"right"`.
+Control the position where the hint is rendered. Possible values are `"left"`,
+`"right"` and `"before"`.
+
+With `"before"` the hint takes the column just before the match, so that all of the match stays readable. Where that
+column is not free, as at the start of a line, the hint is drawn as with `"left"`.
 
 ## @fingers-keyboard-layout
 
@@ -280,6 +289,7 @@ A list of comma separated pattern names. Built-in patterns are the following:
 | path              | file paths                                                | `path/to/file`                                 |
 | hex               | hexidecimal numbers                                       | `0x00FF`                                       |
 | kubernetes        | kubernetes identifier                                     | `deployment.apps/zookeeper`                    |
+| kubernetes-pod    | names of pods made by a deployment                        | `nginx-66b6c48dd5-7xb2r`                       |
 | git-status        | will match file paths in the output of git status         | `modified: ./path/to/file`                     |
 | git-status-branch | will match branch name in the output of git status        | `Your branch is up to date withname-of-branch` |
 | diff              | will match paths in diff output                           | `+++ a/path/to/file`                           |
