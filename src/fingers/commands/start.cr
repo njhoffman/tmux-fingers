@@ -5,6 +5,7 @@ require "../view"
 require "../state"
 require "../saved_state"
 require "../screen_position"
+require "../pattern_set"
 require "../input_socket"
 require "../../tmux"
 
@@ -34,7 +35,8 @@ module Fingers::Commands
     @mode : String = "default"
     @pane_id : String = ""
     @active_pane : Tmux::Pane | Nil
-    @patterns : Array(String) = [] of String
+    @patterns : PatternSet = PatternSet.new({} of String => String)
+    @session_id : String = ""
     @main_action : String | Nil
     @ctrl_action : String | Nil
     @shift_action : String | Nil
@@ -88,18 +90,18 @@ module Fingers::Commands
       @mode = options.get("mode").as_s
       parse_pane_target_format!(arguments.get("pane_id").as_s)
 
-      if options.has?("patterns")
-        @patterns = patterns_from_options(options.get("patterns").as_s)
-      else
-        @patterns = Fingers.config.patterns.values
-      end
-
       @main_action = options.get?("main-action").try(&.as_s)
       @ctrl_action = options.get?("ctrl-action").try(&.as_s)
       @alt_action = options.get?("alt-action").try(&.as_s)
       @shift_action = options.get?("shift-action").try(&.as_s)
 
       track_tmux_state
+
+      if options.has?("patterns")
+        # asked for by name: whatever the session has turned off
+        @patterns = PatternSet.new(patterns_from_options(options.get("patterns").as_s), PatternSet::MARK)
+        @session_id = ""
+      end
 
       # Listening before the keys are bound, so that a hint typed right away
       # waits in the backlog instead of failing to connect.
@@ -137,12 +139,12 @@ module Fingers::Commands
     private def patterns_from_options(pattern_names_option : String)
       pattern_names = pattern_names_option.split(",")
 
-      result = [] of String
+      result = {} of String => String
 
       pattern_names.each do |pattern_name|
         pattern = Fingers.config.patterns[pattern_name]?
         if pattern
-          result << pattern
+          result[pattern_name] = pattern
         else
           tmux.display_message("[tmux-fingers] error: Unknown pattern #{pattern_name}", 5000)
           exit 0
@@ -158,7 +160,7 @@ module Fingers::Commands
       # session's own prefix would become everybody's. The pane comes last, as
       # tmux stops there when there is no last pane.
       lines = tmux.exec(
-        "show -gqv prefix \\; show -gqv prefix2 \\; display-message -p '\#{start_time}' \\; show -qv key-table \\; display-message -t '{last}' -p '\#{pane_id}'"
+        "show -gqv prefix \\; show -gqv prefix2 \\; display-message -t '#{@pane_id}' -p '\#{start_time} \#{session_id} \#{#{PatternSet::OPTION}}' \\; show -qv key-table \\; display-message -t '{last}' -p '\#{pane_id}'"
       ).lines
 
       rest = lines.skip(3).reject(&.empty?)
@@ -168,7 +170,11 @@ module Fingers::Commands
       # "fingers" is what a killed run left behind
       key_table = nil if key_table == "fingers"
 
-      @saved = SavedState.new(lines[2]? || "", lines[0]?.try(&.presence), lines[1]?.try(&.presence), key_table)
+      start_time, session_id, off_patterns = "#{lines[2]?}  ".split(" ", 3)
+      @session_id = session_id
+      @patterns = PatternSet.new(Fingers.config.patterns, off_patterns.strip)
+
+      @saved = SavedState.new(start_time, lines[0]?.try(&.presence), lines[1]?.try(&.presence), key_table)
     end
 
     # Fingers mode takes over the keys of everybody on the server, so there can
@@ -350,7 +356,7 @@ module Fingers::Commands
     private getter hinter : Hinter do
       Fingers::Hinter.new(
         input: pane_contents,
-        patterns: @patterns,
+        patterns: @patterns.active,
         width: target_pane.pane_width.to_i,
         state: state,
         output: pane_printer,
@@ -370,6 +376,8 @@ module Fingers::Commands
         original_pane: target_pane,
         tmux: tmux,
         mode: mode,
+        patterns: @patterns,
+        session_id: @session_id,
         actions: {
           "main"  => @main_action || Fingers.config.main_action,
           "shift" => @shift_action || Fingers.config.shift_action,

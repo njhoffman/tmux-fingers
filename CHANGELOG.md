@@ -6,6 +6,19 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-11
+
+### Added
+
+- `,` in fingers mode turns patterns on and off, yours and the built-in ones. It lasts for the tmux session; `Enter`
+  there saves it for all sessions, and `Backspace` goes back to what is saved.
+- `tmux-fingers matches PANE` lists every match in a pane and its history, and `tmux-fingers show-match` scrolls the pane
+  to one and selects it, for other programs such as fzx.
+
+### Fixed
+
+- A line on the screen that reads `cmd-end` no longer confuses tmux-fingers.
+
 ## [2.10.0] - 2026-12-11
 
 ### Changed

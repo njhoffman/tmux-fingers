@@ -2,6 +2,8 @@ require "../tmux"
 require "./hinter"
 require "./state"
 require "./help"
+require "./pattern_set"
+require "./pattern_menu"
 require "./action_runner"
 
 module Fingers
@@ -16,6 +18,8 @@ module Fingers
     @tmux : Tmux
     @mode : String
     @actions : Hash(String, String)
+    @patterns : PatternSet
+    @session_id : String
 
     def initialize(
       @hinter,
@@ -25,6 +29,8 @@ module Fingers
       @tmux,
       @mode,
       @actions = {} of String => String,
+      @patterns = PatternSet.new({} of String => String),
+      @session_id = "",
     )
     end
 
@@ -49,6 +55,8 @@ module Fingers
         return
       end
 
+      return process_pattern_key(command, args) if state.show_patterns
+
       case command
       when "hint"
         char, modifier = args
@@ -57,6 +65,9 @@ module Fingers
         request_exit!
       when "toggle-help"
         show_help
+      when "patterns"
+        state.show_patterns = true
+        draw_patterns
       when "backspace"
         take_back_letter
       when "toggle-multi-mode"
@@ -102,6 +113,72 @@ module Fingers
       help = Help.new(mode, @actions, tmux.other_fingers_keys(Process.executable_path || "tmux-fingers"))
       output.print help.draw(original_pane.pane_width, original_pane.pane_height)
       output.flush
+    end
+
+    private def process_pattern_key(command, args)
+      note = nil
+
+      case command
+      when "hint"
+        name = pattern_menu.name_for(args[0], args[1])
+        return unless name
+
+        @patterns.toggle(name)
+        store_patterns(@patterns.option_value)
+        apply_patterns
+      when "backspace"
+        return if temporary_patterns?
+
+        @patterns.restore_saved
+        store_patterns(nil)
+        apply_patterns
+      when "enter"
+        return if temporary_patterns?
+
+        @patterns.save
+        store_patterns(nil)
+        note = "saved for all sessions"
+      when "exit", "patterns"
+        state.show_patterns = false
+        render
+        return
+      else
+        return
+      end
+
+      render
+      draw_patterns(note)
+    end
+
+    # Without a session to keep them for, they are for this time only
+    private def temporary_patterns?
+      @session_id.empty?
+    end
+
+    private def store_patterns(value : String | Nil)
+      return if temporary_patterns?
+
+      target = "-t #{Process.quote(@session_id)} #{PatternSet::OPTION}"
+      tmux.exec(value ? "set-option #{target} #{Process.quote(value)}" : "set-option -u #{target}")
+    end
+
+    private def apply_patterns
+      hinter.patterns = @patterns.active
+      state.input = ""
+      return if state.multi_matches.empty?
+
+      # the hints picked so far are handed out anew
+      render
+      state.selected_hints = state.multi_matches.compact_map { |match| hinter.hint_for(match) }
+    end
+
+    private def draw_patterns(note = nil)
+      output.print pattern_menu.draw(original_pane.pane_width, original_pane.pane_height, note)
+      output.flush
+    end
+
+    private getter pattern_menu : PatternMenu do
+      PatternMenu.new(@patterns, temporary_patterns?)
     end
 
     private def process_multimode

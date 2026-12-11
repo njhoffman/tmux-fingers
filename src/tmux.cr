@@ -42,12 +42,15 @@ class Tmux
     end
 
     def exec(cmd)
-      @sh.input.print("#{cmd}; echo cmd-end\n")
+      # not something that can be a line of a captured pane
+      done = "cmd-end-#{Random::Secure.hex(8)}"
+
+      @sh.input.print("#{cmd}; echo #{done}\n")
       @sh.input.flush
 
       output = String::Builder.new
       while line = @sh.output.gets
-        return output.to_s if line == "cmd-end"
+        return output.to_s if line == done
 
         output << line << "\n"
       end

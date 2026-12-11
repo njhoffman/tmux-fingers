@@ -1,4 +1,5 @@
 require "./config"
+require "./copy_mode"
 
 module Fingers
   class ActionRunner
@@ -94,21 +95,7 @@ module Fingers
       line, column = offset.not_nil!
 
       `tmux copy-mode -t #{pane_id}`
-      `tmux send-keys -t #{pane_id} -X top-line`
-      `tmux send-keys -t #{pane_id} -N #{line} -X cursor-down` if line > 0
-
-      # cursor-down sticks to the end of the line when it starts at one, as on
-      # an empty top line, so move from wherever it landed. copy_cursor_x counts
-      # cells, while cursor-left and cursor-right move by characters.
-      # (from davidsierradz/tmux-fingers 5aa85f65)
-      current = `tmux display-message -p -t #{pane_id} '\#{copy_cursor_x}'`.strip.to_i? || 0
-      current = `tmux display-message -p -t #{pane_id} '\#{=#{current}:copy_cursor_line}'`.chomp.size if current > 0
-
-      if column > current
-        `tmux send-keys -t #{pane_id} -N #{column - current} -X cursor-right`
-      elsif column < current
-        `tmux send-keys -t #{pane_id} -N #{current - column} -X cursor-left`
-      end
+      CopyMode.move(pane_id, line, column)
 
       nil
     end

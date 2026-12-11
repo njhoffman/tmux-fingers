@@ -36,6 +36,7 @@ While in **[fingers]** mode, you can use the following shortcuts:
 * <kbd>ALT</kbd> + <kbd>a</kbd>-<kbd>z</kbd>: copies selected match to the clipboard and triggers [@fingers-alt-action](#fingers-alt-action). There is no default, configurable by the user.
 * <kbd>TAB</kbd>: toggle multi mode. First press enters multi mode, which allows to select multiple matches. Second press will exit with the selected matches copied to the clipboard.
 * <kbd>BACKSPACE</kbd>: take back a letter of a hint
+* <kbd>,</kbd>: turn patterns on and off, for this tmux session or (<kbd>ENTER</kbd>) for all of them
 * <kbd>?</kbd>: list these keys
 * <kbd>q</kbd>, <kbd>ESC</kbd> or <kbd>CTRL</kbd> + <kbd>c</kbd>: exit **[fingers]** mode
 

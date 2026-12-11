@@ -2,6 +2,7 @@ module Fingers
   class State
     def initialize
       @show_help = false
+      @show_patterns = false
       @multi_mode = false
       @input = ""
       @modifier = ""
@@ -13,6 +14,7 @@ module Fingers
     end
 
     property :show_help,
+      :show_patterns,
       :multi_mode,
       :input,
       :modifier,

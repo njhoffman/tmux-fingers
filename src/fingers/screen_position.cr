@@ -15,6 +15,11 @@ module Fingers
       {rows + row, characters}
     end
 
+    # How many rows of the screen a joined line takes
+    def self.rows(line : String, width : Int32) : Int32
+      walk(line, width)[0] + 1
+    end
+
     # Row, characters and cells taken in that row after printing text
     private def self.walk(text : String, width : Int32) : Tuple(Int32, Int32, Int32)
       row = characters = cells = 0

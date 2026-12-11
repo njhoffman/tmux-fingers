@@ -214,6 +214,64 @@ sleep 0.3
 press Escape
 check "its keys work from a directory with a space" restored
 
+# Patterns on and off
+pattern_key() { screen | sed -n "s/.*│ \([a-zA-Z]\) .*\[.\] $1 .*/\1/p"; }
+off_option() { inner show -qv -t "$E2E_PANE" @fingers-off-patterns; }
+e2e_start "$few" @fingers-pattern-there 'there'
+enter_fingers
+press ,
+check ", shows the patterns" eval 'screen | grep -qF "[x] ip"'
+key="$(pattern_key ip)"
+press "$key"
+check "a letter turns a pattern off" eval 'screen | grep -qF "[ ] ip"'
+check_eq "turning a pattern off is kept for the session" =ip "$(off_option)"
+press q
+check "closing the patterns does not leave" in_fingers
+check "the hints follow the patterns" eval 'screen | grep -q "^and 10.11.12.13 [a-z]here"'
+press Escape
+restored
+enter_fingers
+check "the session remembers" eval 'screen | grep -q "^and 10.11.12.13 [a-z]here"'
+press , Enter
+check "Enter saves" eval 'screen | grep -qF "saved for all sessions"'
+check_eq "saving leaves nothing in the session" "" "$(off_option)"
+press "$key"
+check_eq "a session can differ from what is saved" = "$(off_option)"
+press BSpace
+check "Backspace goes back to what is saved" eval 'screen | grep -qF "[ ] ip"'
+press q q
+check "q leaves after the patterns" restored
+e2e_start "$few" @fingers-pattern-there 'there'
+enter_fingers
+check "a new server keeps what is saved" eval 'screen | grep -q "^and 10.11.12.13 [a-z]here"'
+press Escape
+restored
+enter_fingers --patterns ip
+check "--patterns ignores what is off" eval 'screen | grep -q "^and [a-z]0.11.12.13 there"'
+press Escape
+rm -f "$XDG_STATE_HOME/tmux-fingers/off-patterns.json"
+
+# Every match, history included
+long="$E2E_TMP/long.txt"
+{ echo 'first 10.11.12.13'; seq -f 'line-%g-x' 1 100; printf 'w%.0s' {1..100}; echo ' 10.11.12.14'; seq -f 'line-%g-x' 1 30; echo 'last 10.11.12.15 cmd-end'; echo cmd-end; } > "$long"
+e2e_start "$long" @fingers-enabled-builtin-patterns ip
+listed="$(inner run-shell "$E2E_ROOT/bin/tmux-fingers matches $E2E_PANE")"
+listed="$(grep -P "^\d" <<< "$listed")"
+check_eq "matches lists all, the lowest first" "15 14 13" "$(cut -f6 <<< "$listed" | sed 's/.*\.//' | xargs)"
+check_eq "matches names the pattern" ip "$(cut -f5 <<< "$listed" | sort -u)"
+show_match() { inner run-shell "$E2E_ROOT/bin/tmux-fingers show-match $E2E_PANE $(sed -n "$1p" <<< "$listed" | cut -f1-3 | tr '\t' ' ')"; }
+selected() { inner display-message -p -t "$E2E_PANE" '#{selection_present}'; }
+for match in 1:10.11.12.15 2:10.11.12.14 3:10.11.12.13 1:10.11.12.15; do
+  show_match "${match%%:*}"
+  check_eq "show-match selects ${match##*:}" 1 "$(selected)"
+  inner send-keys -t "$E2E_PANE" -X copy-selection-no-clear
+  check_eq "show-match finds ${match##*:}" "${match##*:}" "$(inner save-buffer -)"
+done
+enter_fingers
+check "a line that reads cmd-end changes nothing" eval 'screen | grep -q "line-"'
+press Escape
+check "and fingers mode ends" restored
+
 # Notification
 e2e_start "$few" @fingers-show-copied-notification 1
 inner set -g status on

@@ -66,6 +66,17 @@ module Fingers
       target_by_hint.each_key.any?(&.starts_with?(letters))
     end
 
+    def patterns=(patterns : Array(String))
+      @patterns = patterns
+      @pattern = nil
+      @n_matches = nil
+      @capture_indices = nil
+    end
+
+    def hint_for(text) : String | Nil
+      target_by_text[text]?.try(&.hint)
+    end
+
     # private
 
     private getter :hints,
@@ -98,7 +109,8 @@ module Fingers
     end
 
     def pattern : Regex
-      @pattern ||= Regex.new("(#{patterns.join('|')})")
+      # with every pattern off, one that matches nothing
+      @pattern ||= Regex.new(patterns.empty? ? "(?!)" : "(#{patterns.join('|')})")
     end
 
     def hints : Array(String)
