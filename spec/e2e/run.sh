@@ -158,6 +158,7 @@ letter="$(first_letter)"
 press x
 check_eq "a letter that starts no hint is ignored" "$before" "$(screen)"
 press "$letter"
+check "the typed letter is dimmed" eval 'outer capture-pane -pe | grep -q "\[2m$letter"'
 check "a letter hides the other hints" eval '[[ "$(screen)" != "$before" ]]'
 press BSpace
 check_eq "Backspace takes the letter back" "$before" "$(screen)"
@@ -293,6 +294,24 @@ e2e_start "$links" @fingers-hyperlinks 0
 enter_fingers
 check "@fingers-hyperlinks 0 leaves them out" eval 'screen | grep -q "^see the docs and [a-z]0"'
 press Escape
+
+# A zoomed pane in copy mode stays where it is
+e2e_start "$long"
+inner split-window -d -t "$E2E_PANE" "cat"
+inner resize-pane -Z -t "$E2E_PANE"
+inner copy-mode -t "$E2E_PANE"
+inner send-keys -t "$E2E_PANE" -X -N 40 scroll-up
+sleep 0.3
+before="$(screen)"
+at="$(inner display-message -p -t "$E2E_PANE" '#{scroll_position}')"
+enter_fingers
+check "hints in a zoomed pane are on what it shows" eval '[[ "$(screen | grep -c "^.*line-\|^.ine-")" -ge 20 ]]'
+press Escape
+restored
+sleep 0.3
+check_eq "a zoomed pane keeps its scroll" "$at" "$(inner display-message -p -t "$E2E_PANE" '#{scroll_position}')"
+check_eq "a zoomed pane shows the same after" "$(head -20 <<< "$before")" "$(screen | head -20)"
+check_eq "it stays zoomed" 1 "$(inner display-message -p -t "$E2E_PANE" '#{window_zoomed_flag}')"
 
 # Notification
 e2e_start "$few" @fingers-show-copied-notification 1

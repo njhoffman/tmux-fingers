@@ -23,6 +23,11 @@ module Fingers
       @off = value.starts_with?(MARK) ? value.lchop(MARK).split(",", remove_empty: true).to_set : PatternSet.saved
     end
 
+    # Those that can be on: the config's, and the links. A pattern of that name wins.
+    def self.available(config) : Hash(String, String)
+      config.hyperlinks ? {HYPERLINK => ""}.merge(config.patterns) : config.patterns
+    end
+
     def self.saved : Set(String)
       Set(String).from_json(File.read(SAVED_PATH))
     rescue File::NotFoundError | JSON::ParseException

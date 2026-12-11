@@ -2,6 +2,7 @@ require "cling"
 require "./base"
 require "../config"
 require "../copy_mode"
+require "../hyperlinks"
 require "../match_list"
 require "../pattern_set"
 
@@ -19,10 +20,12 @@ module Fingers::Commands
 
       width, off_patterns = "#{tmux("display-message", "-p", "-t", pane_id, "\#{pane_width} \#{#{PatternSet::OPTION}}").chomp} ".split(" ", 2)
       # every row ends in a newline, the empty ones at the bottom too
-      lines = tmux("capture-pane", "-J", "-p", "-S", "-", "-t", pane_id).lines
-      patterns = PatternSet.new(Fingers.config.patterns, off_patterns.strip).active_by_name
+      captured = tmux("capture-pane", "-J", Fingers.config.hyperlinks ? "-ep" : "-p", "-S", "-", "-t", pane_id).rchop("\n")
+      lines, links = Hyperlinks.parse(captured)
+      patterns = PatternSet.new(PatternSet.available(Fingers.config), off_patterns.strip)
+      links.clear unless patterns.hyperlinks?
 
-      MatchList.new(lines, patterns, width.to_i).matches.each { |match| puts match }
+      MatchList.new(lines, patterns.active_by_name.reject { |_, pattern| pattern.empty? }, width.to_i, links).matches.each { |match| puts match }
     end
 
     private def tmux(*args) : String

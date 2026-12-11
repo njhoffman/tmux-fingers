@@ -137,20 +137,13 @@ module Fingers::Commands
       end
     end
 
-    private def all_patterns : Hash(String, String)
-      return Fingers.config.patterns unless Fingers.config.hyperlinks
-
-      # a pattern of that name wins
-      {PatternSet::HYPERLINK => ""}.merge(Fingers.config.patterns)
-    end
-
     private def patterns_from_options(pattern_names_option : String)
       pattern_names = pattern_names_option.split(",")
 
       result = {} of String => String
 
       pattern_names.each do |pattern_name|
-        pattern = all_patterns[pattern_name]?
+        pattern = PatternSet.available(Fingers.config)[pattern_name]?
         if pattern
           result[pattern_name] = pattern
         else
@@ -180,7 +173,7 @@ module Fingers::Commands
 
       start_time, session_id, off_patterns = "#{lines[2]?}  ".split(" ", 3)
       @session_id = session_id
-      @patterns = PatternSet.new(all_patterns, off_patterns.strip)
+      @patterns = PatternSet.new(PatternSet.available(Fingers.config), off_patterns.strip)
 
       @saved = SavedState.new(start_time, lines[0]?.try(&.presence), lines[1]?.try(&.presence), key_table)
     end

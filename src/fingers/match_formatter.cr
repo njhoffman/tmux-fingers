@@ -21,15 +21,15 @@ module Fingers
       @reset_sequence = reset_sequence
     end
 
-    def format(hint : String, highlight : String, selected : Bool, offset : Tuple(Int32, Int32) | Nil)
+    def format(hint : String, highlight : String, selected : Bool, offset : Tuple(Int32, Int32) | Nil, typed : Int32 = 0)
       reset_sequence + before_offset(offset, highlight) +
-        format_offset(selected, hint, within_offset(offset, highlight)) +
+        format_offset(selected, hint, typed, within_offset(offset, highlight)) +
         after_offset(offset, highlight) + backdrop_style
     end
 
-    def format_before(hint : String, highlight : String, selected : Bool, offset : Tuple(Int32, Int32))
+    def format_before(hint : String, highlight : String, selected : Bool, offset : Tuple(Int32, Int32), typed : Int32 = 0)
       start, length = offset
-      hint_pair = (selected ? selected_hint_style : hint_style) + hint
+      hint_pair = styled_hint(selected, hint, typed)
       highlight_pair = (selected ? selected_highlight_style : highlight_style) + highlight[start, length]
       # With a captured group, the hint takes the end of the text before it.
       before = start > 0 ? backdrop_style + highlight[0, start - hint.size] : ""
@@ -57,10 +57,18 @@ module Fingers
       backdrop_style + highlight[(start + length)..]
     end
 
-    private def format_offset(selected, hint, highlight)
+    # the letters typed so far stand back
+    private def styled_hint(selected, hint, typed)
+      style = selected ? selected_hint_style : hint_style
+      return style + hint if typed == 0
+
+      "\e[2m" + hint[0, typed] + reset_sequence + style + hint[typed..]
+    end
+
+    private def format_offset(selected, hint, typed, highlight)
       chopped_highlight = chop_highlight(hint, highlight)
 
-      hint_pair = (selected ? selected_hint_style : hint_style) + hint
+      hint_pair = styled_hint(selected, hint, typed)
       highlight_pair = (selected ? selected_highlight_style : highlight_style) + chopped_highlight
 
       if hint_position == "right"

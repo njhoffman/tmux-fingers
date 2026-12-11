@@ -1,20 +1,22 @@
+require "./hyperlinks"
+require "./pattern_set"
 require "./screen_position"
 
 module Fingers
   # The matches in the lines of a pane, with where they are and whose they are
   class MatchList
     # up: rows above the bottom of the pane; lines_up: above the last one with
-    # text; column: characters before it in its row
-    record Match, up : Int32, lines_up : Int32, pattern : String, column : Int32, text : String do
+    # text; column: characters before it in its row; size: characters it takes
+    record Match, up : Int32, lines_up : Int32, pattern : String, column : Int32, size : Int32, text : String do
       def to_s(io)
-        {up, column, text.size, lines_up, pattern, text.gsub('\t', ' ')}.join(io, '\t')
+        {up, column, size, lines_up, pattern, text.gsub('\t', ' ')}.join(io, '\t')
       end
     end
 
     @regexes : Array(Tuple(String, Regex))
 
     # lines: joined, as capture-pane -J prints them; patterns by name
-    def initialize(@lines : Array(String), patterns : Hash(String, String), @width : Int32)
+    def initialize(@lines : Array(String), patterns : Hash(String, String), @width : Int32, @links = {} of Int32 => Array(Hyperlinks::Link))
       @regexes = patterns.map { |name, pattern| {name, Regex.new(pattern)} }
       @pattern = patterns.empty? ? /(?!)/ : Regex.new("(#{patterns.values.join('|')})")
     end
@@ -25,14 +27,15 @@ module Fingers
       below = 0
       blank = nil
 
-      @lines.reverse_each do |line|
+      (@lines.size - 1).downto(0) do |index|
+        line = @lines[index]
         rows = ScreenPosition.rows(line, @width)
         blank ||= below unless line.blank?
 
-        on_line(line).reverse_each do |name, text, start|
+        on_line(line, @links[index]? || [] of Hyperlinks::Link).reverse_each do |name, text, start, size|
           row, column = ScreenPosition.locate([line], 0, start, @width)
           up = below + rows - 1 - row
-          result << Match.new(up, up - (blank || 0), name, column, text)
+          result << Match.new(up, up - (blank || 0), name, column, size, text)
         end
 
         below += rows
@@ -41,22 +44,24 @@ module Fingers
       result
     end
 
-    # Name, text and place of each match
-    private def on_line(line) : Array(Tuple(String, String, Int32))
-      result = [] of Tuple(String, String, Int32)
+    # Name, text, place and size of each match
+    private def on_line(line, links) : Array(Tuple(String, String, Int32, Int32))
+      result = links.map { |link| {PatternSet::HYPERLINK, link.uri, link.start, link.size} }
 
       line.scan(@pattern) do |found|
+        next if links.any? { |link| link.start < found.end && found.begin < link.finish }
+
         @regexes.each do |name, regex|
           match = regex.match(line, found.begin, options: Regex::MatchOptions::ANCHORED)
           next unless match
 
           group = regex.name_table.find { |index, group_name| group_name == "match" && match[index]? }.try(&.first) || 0
-          result << {name, match[group], match.begin(group)} unless match[group].empty?
+          result << {name, match[group], match.begin(group), match[group].size} unless match[group].empty?
           break
         end
       end
 
-      result
+      links.empty? ? result : result.sort_by!(&.[2])
     end
   end
 end

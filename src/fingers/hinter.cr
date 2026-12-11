@@ -206,12 +206,12 @@ module Fingers
         # before the match.
         room = rel > 0 ? text[0...rel] : gap
         if room.size >= hint.size && room[-hint.size..].each_char.all? { |c| c != '\t' && c.bytesize < 3 }
-          formatted = formatter.format_before(hint: hint, highlight: text, selected: selected, offset: offset || {0, text.size})
+          formatted = formatter.format_before(hint: hint, highlight: text, selected: selected, offset: offset || {0, text.size}, typed: state.input.size)
           return {formatted, rel > 0 ? 0 : hint.size}
         end
       end
 
-      {formatter.format(hint: hint, highlight: text, selected: selected, offset: offset), 0}
+      {formatter.format(hint: hint, highlight: text, selected: selected, offset: offset, typed: state.input.size), 0}
     end
 
     def captured_text_for_match(match)

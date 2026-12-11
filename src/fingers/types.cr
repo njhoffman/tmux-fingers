@@ -5,7 +5,7 @@ module Fingers
   end
 
   abstract class Formatter
-    abstract def format(hint : String, highlight : String, selected : Bool, offset : Tuple(Int32, Int32) | Nil)
+    abstract def format(hint : String, highlight : String, selected : Bool, offset : Tuple(Int32, Int32) | Nil, typed : Int32 = 0)
 
     # The hint drawn in the columns before the captured text (hint_position
     # "before"); offset is the captured text within highlight. Formatters

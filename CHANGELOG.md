@@ -6,6 +6,16 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-11
+
+### Added
+
+- `tmux-fingers matches` lists hyperlinks too.
+
+### Changed
+
+- The typed letters of a hint are dimmed.
+
 ## [2.12.0] - 2026-12-11
 
 ### Added

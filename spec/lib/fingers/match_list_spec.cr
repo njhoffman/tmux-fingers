@@ -22,6 +22,17 @@ describe Fingers::MatchList do
     match.column.should eq 6
   end
 
+  it "lists links, which win over matches they overlap" do
+    links = {0 => [Fingers::Hyperlinks::Link.new(3, 4, "http://a/")]}
+    list = Fingers::MatchList.new(["42 docs 1.2.3.4", ""], patterns, 80, links)
+
+    list.matches.map(&.to_s).should eq [
+      "1\t8\t7\t0\tip\t1.2.3.4",
+      "1\t3\t4\t0\thyperlink\thttp://a/",
+      "1\t0\t2\t0\tnumber\t42",
+    ]
+  end
+
   it "finds nothing without patterns" do
     Fingers::MatchList.new(["1.2.3.4"], {} of String => String, 80).matches.should be_empty
   end
