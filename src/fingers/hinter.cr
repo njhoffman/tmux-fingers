@@ -2,6 +2,7 @@ require "../huffman"
 require "./config"
 require "./match_formatter"
 require "./types"
+require "./char_width"
 
 module Fingers
   struct Target
@@ -87,8 +88,7 @@ module Fingers
       tab_correction = result.size - initial_length
 
       result = Fingers.config.backdrop_style + result
-      double_width_correction = ((line.bytesize - line.size) / 3).round.to_i
-      padding_amount = (width - line.size - double_width_correction - tab_correction)
+      padding_amount = (width - Fingers::CharWidth.of(line) - tab_correction)
       padding = padding_amount > 0 ? " " * padding_amount : ""
       output.print(result + padding + ending)
     end
