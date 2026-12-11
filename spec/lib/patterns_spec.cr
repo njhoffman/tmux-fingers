@@ -175,4 +175,18 @@ Changes not staged for commit:
       matches_for("diff", input).should eq expected
     end
   end
+
+  describe "sentence punctuation" do
+    it "stays out of paths" do
+      matches_for("path", "see /tmp/mockup.png. Next /a/b.").should eq ["/tmp/mockup.png", "/a/b"]
+    end
+
+    it "keeps dots that belong to paths" do
+      matches_for("path", "cd ../.. && ls ./a/.. /etc/rc.d/ ~/.vimrc").should eq ["../..", "./a/..", "/etc/rc.d/", "~/.vimrc"]
+    end
+
+    it "stays out of urls" do
+      matches_for("url", "at https://a.com/b?c=d.e, or https://x.org.").should eq ["https://a.com/b?c=d.e", "https://x.org"]
+    end
+  end
 end

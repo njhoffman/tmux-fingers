@@ -27,7 +27,8 @@ module Fingers::Options
     end
 
     def write(value : Type, config : Fingers::Config)
-      config.patterns.merge!(value)
+      # An empty pattern matches everywhere, which leaves nothing to hint (#181)
+      config.patterns.merge!(value.reject { |_, pattern| pattern.empty? })
     end
   end
 end
