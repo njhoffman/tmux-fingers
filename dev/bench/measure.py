@@ -29,7 +29,7 @@ def screens():
 class Server:
     """A tmux server for one binary, whose pane shows a file."""
 
-    def __init__(self, directory, name, binary, file, attached=False):
+    def __init__(self, directory, name, binary, file, attached=False, options=()):
         self.binary = binary
         self.sockets = [os.path.join(directory, f"{name}.{kind}") for kind in ("inner", "outer")]
         # nothing of the user's: not their server, state, shell history or editor
@@ -43,6 +43,8 @@ class Server:
         command = f"cat {shlex.quote(file)}; touch {shlex.quote(shown)}; exec cat > /dev/null"
         self.tmux("-f", "/dev/null", "new-session", "-d", *size, command)
         self.tmux("set", "-g", "@fingers-use-system-clipboard", "0")
+        for option, value in options:
+            self.tmux("set", "-g", option, value)
         if attached:
             self.tmux("set", "-g", "status", "off")
         else:
@@ -146,14 +148,23 @@ def whole_use(server):
     return server.time("start", server.pane, after_start=server.leave)
 
 
-# screen, what is timed, whether it needs a client
+def floats():
+    """Whether this tmux has floating panes."""
+    listed = subprocess.run(["tmux", "list-commands", "-F", "#{command_list_name}"], text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return "new-pane" in listed.stdout.split()
+
+
+FLOATING = [("@fingers-floating-pane", "1")]
+
+# screen, what is timed, whether it needs a client, options
 CASES = {
-    "start-sparse": ("sparse", start, False),
-    "start-dense": ("dense", start, False),
-    "start-dense-cold": ("dense", start_cold, False),
-    "start-wide": ("wide", start, False),
-    "load-config": ("sparse", load_config, False),
-    "whole-use": ("dense", whole_use, True),
+    "start-sparse": ("sparse", start, False, []),
+    "start-dense": ("dense", start, False, []),
+    "start-dense-cold": ("dense", start_cold, False, []),
+    "start-wide": ("wide", start, False, []),
+    "load-config": ("sparse", load_config, False, []),
+    "whole-use": ("dense", whole_use, True, []),
+    "whole-use-floating": ("dense", whole_use, True, FLOATING),
 }
 
 
@@ -174,12 +185,14 @@ def measure(binaries, runs):
             with open(os.path.join(directory, name), "w") as out:
                 out.write("\n".join(lines) + "\n")
 
-        for case, (screen, timed, attached) in CASES.items():
+        for case, (screen, timed, attached, options) in CASES.items():
+            if options == FLOATING and not floats():
+                continue
             servers = []
             try:
                 for index, binary in enumerate(binaries):
                     name = f"{case}.{index}"
-                    servers.append(Server(directory, name, os.path.realpath(binary), os.path.join(directory, screen), attached))
+                    servers.append(Server(directory, name, os.path.realpath(binary), os.path.join(directory, screen), attached, options))
                 for turn, index in in_turn(list(range(len(servers))), WARMUP + runs):
                     taken = timed(servers[index])
                     if turn >= WARMUP:

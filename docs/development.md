@@ -36,6 +36,7 @@ Each case runs in a private tmux server of 200x50:
 | Case | What |
 | --- | --- |
 | `start-sparse` | Key press to hints on screen, two matches |
+| `whole-use-floating` | `whole-use` with `@fingers-floating-pane`, where tmux can |
 | `start-dense` | The same, about 600 matches |
 | `start-dense-cold` | The same, without the cached hints |
 | `start-wide` | The same, CJK text and tabs, which resizes the window |
@@ -72,6 +73,22 @@ Do not run upstream's `dev/benchmark.cr`: it kills your tmux server.
 State is in `${XDG_STATE_HOME:-~/.local/state}/tmux-fingers`: `fingers.log`, and
 per tmux server `tmux-PID/` with `config.json`, `fingers.sock`, `action-stderr`
 and cached hints.
+
+## For other programs
+
+`tmux-fingers matches PANE` lists every match in a pane and its history, the lowest first (fzx's search uses it). Each
+is a line of tab-separated fields, a tab in the text being a space:
+
+| Field | What |
+| --- | --- |
+| up | Rows above the bottom of the pane |
+| column | Characters before it in its row |
+| length | Characters it takes on the screen |
+| lines up | Rows above the last one with text |
+| pattern | The name of the pattern |
+| text | What would be copied: for a link, its URL |
+
+`tmux-fingers show-match PANE UP COLUMN LENGTH` scrolls the pane to one, in copy mode, and selects it.
 
 ## Merging upstream
 

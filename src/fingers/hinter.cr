@@ -4,6 +4,7 @@ require "./match_formatter"
 require "./types"
 require "./char_width"
 require "./hyperlinks"
+require "./pane_colors"
 require "./pattern_join"
 
 module Fingers
@@ -13,8 +14,10 @@ module Fingers
     property offset : Tuple(Int32, Int32)
     # line and column in a file, from the text after the match
     property place : Array(String)
+    # characters it takes on the screen
+    property size : Int32
 
-    def initialize(@text, @hint, @offset, @place = [] of String)
+    def initialize(@text, @hint, @offset, @place = [] of String, @size = 0)
     end
   end
 
@@ -47,6 +50,8 @@ module Fingers
       hint_position = Fingers.config.hint_position,
       @hyperlinks = {} of Int32 => Array(Hyperlinks::Link),
       exclude = Fingers.config.exclude.values,
+      @colors : Array(Array(PaneColors::Run)) | Nil = nil,
+      @styles = [] of Tuple(Regex, String),
     )
       @exclude = exclude.empty? ? nil : Regex.new(PatternJoin.join(exclude))
       @lines = input
@@ -164,6 +169,13 @@ module Fingers
         start + text.size
       end
 
+      # Only the part that is copied
+      def captured
+        return self unless o = offset
+
+        Candidate.new(start + o[0], text[o[0], o[1]], payload, nil, place)
+      end
+
       # columns there are for the hint
       def size
         (o = offset) ? o[1] : text.size
@@ -187,6 +199,8 @@ module Fingers
       end
 
       result.sort_by!(&.start) unless links.empty?
+      # what is around a captured group keeps its colors
+      result.map!(&.captured) if @colors
       without_excluded(result, line)
     end
 
@@ -213,11 +227,19 @@ module Fingers
         candidates[line_index].each do |candidate|
           gap = line[last...candidate.start]
           formatted, steal = replace(candidate, line_index, gap)
-          io << gap[0, gap.size - steal] << formatted
+          io << paint(line, line_index, last, candidate.start - steal) << formatted
           last = candidate.finish
         end
-        io << line[last..]
+        io << paint(line, line_index, last, line.size)
       end
+    end
+
+    # Text that is not a match
+    private def paint(line, line_index, start, finish) : String
+      runs = @colors.try(&.[line_index]?)
+      return line[start...finish] if runs.nil? || runs.empty?
+
+      PaneColors.paint(line, start, finish, runs, ANSI_RESET + Fingers.config.backdrop_style)
     end
 
     # What to draw in the place of a candidate, and how many columns of the gap
@@ -242,7 +264,7 @@ module Fingers
       build_target(candidate, hint, {line_index, candidate.start + rel})
 
       if !state.input.empty? && !hint.starts_with?(state.input)
-        return {text, 0}
+        return {@colors ? paint(lines[line_index], line_index, candidate.start, candidate.finish) : text, 0}
       end
 
       selected = state.selected_hints.includes?(hint)
@@ -252,12 +274,25 @@ module Fingers
         # before the match.
         room = rel > 0 ? text[0...rel] : gap
         if room.size >= hint.size && room[-hint.size..].each_char.all? { |c| c != '\t' && c.bytesize < 3 }
-          formatted = formatter.format_before(hint: hint, highlight: text, selected: selected, offset: offset || {0, text.size}, typed: state.input.size)
+          formatted = formatter.format_before(hint: hint, highlight: text, selected: selected, offset: offset || {0, text.size}, typed: state.input.size, style: style_of(candidate, line_index))
           return {formatted, rel > 0 ? 0 : hint.size}
         end
       end
 
-      {formatter.format(hint: hint, highlight: text, selected: selected, offset: offset, typed: state.input.size), 0}
+      {formatter.format(hint: hint, highlight: text, selected: selected, offset: offset, typed: state.input.size, style: style_of(candidate, line_index)), 0}
+    end
+
+    # A pattern can have its own highlight
+    private def style_of(candidate, line_index) : String | Nil
+      return if @styles.empty?
+
+      line = lines[line_index]
+      @styles.each do |regex, style|
+        found = regex.match(line, candidate.start, options: Regex::MatchOptions::ANCHORED)
+        return style if found && found.end == candidate.finish
+      end
+
+      nil
     end
 
     def captured_text_for_match(match)
@@ -295,7 +330,7 @@ module Fingers
     end
 
     def build_target(candidate, hint, offset)
-      target = Target.new(candidate.payload, hint, offset, candidate.place)
+      target = Target.new(candidate.payload, hint, offset, candidate.place, candidate.size)
 
       target_by_hint[hint] = target
       target_by_text[candidate.key] = target

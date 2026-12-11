@@ -68,6 +68,13 @@ class Fingers::Commands::LoadConfig < Cling::Command
     errors = [] of String
     kept = {} of String => String
 
+    begin
+      Regex.new(PatternJoin.join(config.patterns.values))
+      return errors
+    rescue ArgumentError
+      # one at a time, to find which
+    end
+
     config.patterns.each do |name, pattern|
       Regex.new(PatternJoin.join([*kept.values, pattern]))
       kept[name] = pattern
@@ -143,7 +150,6 @@ class Fingers::Commands::LoadConfig < Cling::Command
     end
 
     {
-      "Space"  => "fzf",
       "C-c"    => "exit",
       "q"      => "exit",
       "Escape" => "exit",

@@ -10,6 +10,7 @@ define_bool_option :enable_bindings, true
 define_bool_option :benchmark_mode, false
 define_bool_option :hyperlinks, true
 define_bool_option :floating_pane, false
+define_bool_option :keep_colors, false
 define_bool_option :show_copied_notification, false
 define_bool_option :skip_wizard, false
 
@@ -29,6 +30,7 @@ define_style_option :selected_highlight, Tmux.style_printer.print("fg=blue")
 define_style_option :backdrop, ""
 
 define_string_option :tmux_version, ""
+define_string_option :multi_separator, " "
 
 define_fingers_macros
 

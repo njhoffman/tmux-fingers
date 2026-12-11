@@ -9,6 +9,7 @@ module Fingers
       ":open:"      => "copy and open",
       ":paste:"     => "copy and paste",
       ":jump:"      => "copy and jump to it",
+      ":select:"    => "select it in copy mode",
     }
 
     # actions: what main, shift, ctrl and alt do with a hint; other_keys: the

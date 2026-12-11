@@ -18,6 +18,7 @@ module Fingers
       @shift_action : String | Nil,
       @line : String | Nil = nil,
       @place : Array(String) = [] of String,
+      @size : Int32 = 0,
     )
     end
 
@@ -26,7 +27,7 @@ module Fingers
 
     # The process it started, if any
     def run : Process | Nil
-      tmux.set_buffer(copied_text, Fingers.config.use_system_clipboard) unless mode == "jump"
+      tmux.set_buffer(copied_text, Fingers.config.use_system_clipboard) if copies?
 
       return if final_shell_command.nil? || final_shell_command.not_nil!.empty?
 
@@ -86,6 +87,8 @@ module Fingers
         paste
       when ":jump:"
         jump
+      when ":select:"
+        select_match
       when nil
         # do nothing
       else
@@ -122,6 +125,24 @@ module Fingers
       CopyMode.move(pane_id, line, column)
 
       nil
+    end
+
+    def select_match
+      return nil if offset.nil?
+
+      pane_id = original_pane.pane_id
+      line, column = offset.not_nil!
+
+      `tmux copy-mode -t #{pane_id}`
+      `tmux send-keys -t #{pane_id} -X clear-selection`
+      CopyMode.select_text(pane_id, line, column, @size)
+
+      nil
+    end
+
+    # Whether the match is now in the clipboard
+    def copies? : Bool
+      mode != "jump" && action != ":select:"
     end
 
     def paste

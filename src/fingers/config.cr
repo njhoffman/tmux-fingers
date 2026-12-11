@@ -30,7 +30,8 @@ module Fingers
     # computed properties
 
     def alphabet
-      Fingers::ALPHABET_MAP[keyboard_layout].split("").reject do |char|
+      letters = alphabet_override.presence || Fingers::ALPHABET_MAP[keyboard_layout]
+      letters.split("").reject do |char|
         char.match(Fingers::DISALLOWED_CHARS)
       end
     end

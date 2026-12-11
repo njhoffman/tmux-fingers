@@ -42,6 +42,9 @@ jobs:
       - name: Run tests
         run: crystal spec
 
+      - name: Run benchmark tests
+        run: python3 -B -m unittest discover -s dev/bench -p "*_test.py"
+
       - name: Run end-to-end checks
         run: |
           shards build

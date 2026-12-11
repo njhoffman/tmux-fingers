@@ -22,16 +22,16 @@ module Fingers
       @reset_sequence = reset_sequence
     end
 
-    def format(hint : String, highlight : String, selected : Bool, offset : Tuple(Int32, Int32) | Nil, typed : Int32 = 0)
+    def format(hint : String, highlight : String, selected : Bool, offset : Tuple(Int32, Int32) | Nil, typed : Int32 = 0, style : String | Nil = nil)
       reset_sequence + before_offset(offset, highlight) +
-        format_offset(selected, hint, typed, within_offset(offset, highlight)) +
+        format_offset(selected, hint, typed, within_offset(offset, highlight), style) +
         after_offset(offset, highlight) + backdrop_style
     end
 
-    def format_before(hint : String, highlight : String, selected : Bool, offset : Tuple(Int32, Int32), typed : Int32 = 0)
+    def format_before(hint : String, highlight : String, selected : Bool, offset : Tuple(Int32, Int32), typed : Int32 = 0, style : String | Nil = nil)
       start, length = offset
       hint_pair = styled_hint(selected, hint, typed)
-      highlight_pair = (selected ? selected_highlight_style : highlight_style) + highlight[start, length]
+      highlight_pair = (selected ? selected_highlight_style : style || highlight_style) + highlight[start, length]
       # With a captured group, the hint takes the end of the text before it.
       before = start > 0 ? backdrop_style + highlight[0, start - hint.size] : ""
       reset_sequence + before + hint_pair + reset_sequence + highlight_pair + reset_sequence +
@@ -66,11 +66,11 @@ module Fingers
       "\e[2m" + hint[0, typed] + reset_sequence + style + hint[typed..]
     end
 
-    private def format_offset(selected, hint, typed, highlight)
+    private def format_offset(selected, hint, typed, highlight, style)
       chopped_highlight = chop_highlight(hint, highlight)
 
       hint_pair = styled_hint(selected, hint, typed)
-      highlight_pair = (selected ? selected_highlight_style : highlight_style) + chopped_highlight
+      highlight_pair = (selected ? selected_highlight_style : style || highlight_style) + chopped_highlight
 
       if hint_position == "right"
         reset_sequence + highlight_pair + reset_sequence + hint_pair + reset_sequence

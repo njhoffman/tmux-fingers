@@ -8,6 +8,7 @@ E2E_TMP="$(mktemp -d)"
 E2E_INNER="$E2E_TMP/inner"
 E2E_OUTER="$E2E_TMP/outer"
 E2E_FAILURES=0
+E2E_CHECKS=0
 E2E_SERVERS=0
 # seconds to wait for what should happen: long, as only a failure takes all of it
 E2E_WAIT="${E2E_WAIT:-30}"
@@ -151,10 +152,11 @@ press_until() {
 check() {
   local name="$1"
   shift
+  E2E_CHECKS=$((E2E_CHECKS + 1))
   if wait_for "$@"; then
-    echo "ok - $name"
+    echo "ok $E2E_CHECKS - $name"
   else
-    echo "not ok - $name"
+    echo "not ok $E2E_CHECKS - $name"
     E2E_FAILURES=$((E2E_FAILURES + 1))
   fi
 }
@@ -162,10 +164,11 @@ check() {
 check_eq() {
   local name="$1" expected="$2"
   shift 2
+  E2E_CHECKS=$((E2E_CHECKS + 1))
   if wait_for prints "$expected" "$@"; then
-    echo "ok - $name"
+    echo "ok $E2E_CHECKS - $name"
   else
-    printf 'not ok - %s\n  expected: %s\n  actual:   %s\n' "$name" "$expected" "$("$@" 2>&1)"
+    printf 'not ok %s - %s\n#  expected: %s\n#  actual:   %s\n' "$E2E_CHECKS" "$name" "$expected" "$("$@" 2>&1)"
     E2E_FAILURES=$((E2E_FAILURES + 1))
   fi
 }

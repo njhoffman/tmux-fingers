@@ -376,22 +376,24 @@ module Fingers::Commands
 
       match = hinter.lookup(state.input)
 
-      @action = ActionRunner.new(
+      runner = ActionRunner.new(
         hint: state.input,
         modifier: state.modifier,
         match: state.result,
         original_pane: active_pane,
         offset: match ? screen_offset(match.offset) : nil,
         place: match ? match.place : [] of String,
+        size: match ? match.size : 0,
         line: match ? pane_contents[match.offset[0]] : nil,
         mode: mode,
         main_action: @main_action,
         ctrl_action: @ctrl_action,
         alt_action: @alt_action,
         shift_action: @shift_action,
-      ).run
+      )
+      @action = runner.run
 
-      tmux.display_message("Copied: #{Tmux.escape_format(state.result)}", 1000) if should_notify?
+      tmux.display_message("Copied: #{Tmux.escape_format(state.result)}", 1000) if should_notify? && runner.copies?
     rescue e
       Log.error { "Error processing result: #{e.message}" }
 
@@ -486,11 +488,25 @@ module Fingers::Commands
         state: state,
         output: pane_printer,
         reuse_hints: mode != "jump",
+        colors: Fingers.config.keep_colors ? PaneColors.parse(raw_capture) : nil,
+        styles: pattern_styles,
       )
     end
 
     private getter capture : Tuple(Array(String), Hash(Int32, Array(Hyperlinks::Link))) do
-      Hyperlinks.parse(tmux.capture_pane(target_pane, join: mode != "jump", escapes: Fingers.config.hyperlinks))
+      Hyperlinks.parse(raw_capture)
+    end
+
+    private getter raw_capture : String do
+      tmux.capture_pane(target_pane, join: mode != "jump", escapes: Fingers.config.hyperlinks || Fingers.config.keep_colors)
+    end
+
+    private def pattern_styles : Array(Tuple(Regex, String))
+      styles = Fingers.config.pattern_style
+      @patterns.all.compact_map do |name, pattern|
+        style = styles[Options::PatternStyle.key(name)]?
+        {Regex.new(pattern), style} if style && !pattern.empty?
+      end
     end
 
     private def pane_contents : Array(String)
@@ -522,7 +538,7 @@ module Fingers::Commands
     end
 
     private def should_notify?
-      mode != "jump" && !state.result.empty? && Fingers.config.show_copied_notification
+      !state.result.empty? && Fingers.config.show_copied_notification
     end
   end
 end

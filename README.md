@@ -93,11 +93,15 @@ NOTE: for changes to take effect, you'll need to source again your `.tmux.conf` 
 * [@fingers-shift-action](#fingers-shift-action)
 * [@fingers-hint-style](#fingers-hint-style)
 * [@fingers-highlight-style](#fingers-highlight-style)
+* [@fingers-highlight-style-NAME](#fingers-highlight-style-name)
+* [@fingers-keep-colors](#fingers-keep-colors)
 * [@fingers-backdrop-style](#fingers-backdrop-style)
 * [@fingers-selected-hint-style](#fingers-selected-hint-style)
 * [@fingers-selected-highlight-style](#fingers-selected-highlight-style)
 * [@fingers-hint-position](#fingers-hint-position)
 * [@fingers-keyboard-layout](#fingers-keyboard-layout)
+* [@fingers-alphabet-override](#fingers-alphabet-override)
+* [@fingers-multi-separator](#fingers-multi-separator)
 * [@fingers-show-copied-notification](#fingers-show-copied-notification)
 * [@fingers-enabled-builtin-patterns](#fingers-enabled-builtin-patterns)
 * [@fingers-use-system-clipboard](#fingers-use-system-clipboard)
@@ -192,6 +196,7 @@ You can also use the following special values:
 * `:open:` Uses built-in open file integration to open the file ( opens URLs in default browser, files in OS file navigator, etc ).
 * `:jump:` Enter copy mode with the cursor on the match.
 * `:copy-line:` Copy the whole line the match is in.
+* `:select:` Select the match in copy mode, to adjust it before copying. Copies nothing by itself.
 
 ## @fingers-ctrl-action
 
@@ -226,6 +231,28 @@ Supported styles are: `bright`, `bold`, `dim`, `underscore`, `italics`.
 `default: "fg=yellow"`
 
 Custom styles for the highlighted match. See [@fingers-hint-style](#fingers-hint-style) for more details.
+
+## @fingers-highlight-style-NAME
+
+The highlight of one pattern, by its name:
+
+```tmux
+set -g @fingers-highlight-style-url 'fg=blue'
+set -g @fingers-highlight-style-git-status 'fg=green'
+```
+
+## @fingers-keep-colors
+
+`default: 0`
+
+Keep the colors of the text that is not matched, instead of drawing all of it in
+[@fingers-backdrop-style](#fingers-backdrop-style). That style still applies where the text has no color of its own. To
+dim the colors, so that the hints stand out:
+
+```tmux
+set -g @fingers-keep-colors 1
+set -g @fingers-backdrop-style 'dim'
+```
 
 ## @fingers-backdrop-style
 
@@ -281,6 +308,20 @@ Hints are generated taking optimal finger movement into account. You can choose 
   * `dvorak-left-hand`
   * `dvorak-right-hand`
   * `dvorak-homerow`
+
+## @fingers-alphabet-override
+
+Letters for the hints, the easiest first, instead of those of a keyboard layout. Any but `c`, `i`, `m`, `n` and `q`.
+
+```tmux
+set -g @fingers-alphabet-override 'jfkdls'
+```
+
+## @fingers-multi-separator
+
+`default: a space`
+
+What goes between the matches picked in multi mode. `\n` is a new line, `\t` a tab.
 
 ## @fingers-show-copied-notification
 

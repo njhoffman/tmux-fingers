@@ -6,8 +6,12 @@ default:
 build:
     shards build
 
-# Unit specs, then the end-to-end checks in private tmux servers
-test: spec e2e bench-test
+# Unit specs, then the end-to-end checks in private tmux servers (through prove, so
+# that test-progress can read each)
+test: build
+    crystal spec
+    prove -v --exec bash spec/e2e/run.sh
+    PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -v -s dev/bench -p "*_test.py"
 
 # Unit specs
 spec *ARGS:
@@ -32,4 +36,4 @@ bench-history *CASE:
 
 # Tests of the benchmark's comparisons
 bench-test:
-    python3 -B dev/bench/bench_test.py
+    PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -v -s dev/bench -p "*_test.py"

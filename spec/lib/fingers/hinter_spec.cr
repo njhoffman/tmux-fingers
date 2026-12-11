@@ -248,4 +248,20 @@ Changes not staged for commit:
       hinter.lookup("y").should be_nil
     end
   end
+
+  it "draws a pattern's own highlight, and the colors around matches" do
+    output = TextOutput.new
+    formatter = ::Fingers::MatchFormatter.new(hint_style: "[h]", highlight_style: "[hl]", backdrop_style: "", hint_position: "left", reset_sequence: "")
+    pattern = "v(?<match>\\d\\d)|ab"
+    Fingers::Hinter.new(
+      input: ["x v12 ab"], width: 20, patterns: [pattern], state: ::Fingers::State.new, alphabet: ["y", "z"],
+      output: output, formatter: formatter, hint_position: "left", reuse_hints: true,
+      colors: [[Fingers::PaneColors::Run.new(1, "<red>"), Fingers::PaneColors::Run.new(3, "")]],
+      styles: [{/ab/, "[own]"}]
+    ).run
+
+    output.contents.should contain("[h]z[hl]2")
+    output.contents.should contain("[h]y[own]b")
+    output.contents.should contain("x\e[0m<red> v")
+  end
 end

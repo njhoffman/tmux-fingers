@@ -96,8 +96,6 @@ module Fingers
         process_multimode
       when "enter"
         finish_multimode("") if state.multi_mode
-      when "fzf"
-        # soon
       end
     end
 
@@ -213,7 +211,7 @@ module Fingers
       current_state = state.multi_mode
 
       if prev_state == true && current_state == false
-        finish_multimode(" ")
+        finish_multimode(Fingers.config.multi_separator.gsub("\\n", "\n").gsub("\\t", "\t"))
       end
     end
 

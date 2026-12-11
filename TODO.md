@@ -14,37 +14,35 @@ Categories: bug feature refactor docs test chore perf
 
 ## 3. How it looks and what it does
 
-- [ ] **Keep the pane's colors behind the hints.** (p2) [feature] (added 2026-12-11) Everything is drawn in one backdrop
+- [x] **Keep the pane's colors behind the hints.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 11:15) Everything is drawn in one backdrop
   color, so diffs and test results lose theirs. The second most wanted thing in tmux-thumbs (#65, PR 148); sencer's
   fork dims the colors instead of dropping them. `capture-pane -e` has them and `Hyperlinks.parse` already strips them.
-- [ ] **Select a match in copy mode instead of copying it.** (p2) [feature] (added 2026-12-11) For a match a few
+- [x] **Select a match in copy mode instead of copying it.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 11:15) For a match a few
   characters off: adjust, then copy (tmux-thumbs #146). A `:select:` action; `CopyMode.show` does it for fzx.
 - [ ] **Hints in every pane of the window.** (p3) [feature] (added 2026-12-11) tmux-thumbs #165. Large: the pane swap,
   `SavedState` and the hint letters are all for one pane.
-- [ ] **Colors by pattern.** (p3) [feature] (added 2026-12-11) URLs, paths and hashes told apart, as aaronedev's
+- [x] **Colors by pattern.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 11:15) URLs, paths and hashes told apart, as aaronedev's
   tmux-thumbs fork does.
-- [ ] **Several picks, one action each.** (p3) [feature] (added 2026-12-11) They are joined with spaces. tmux-thumbs runs
+- [x] **Several picks, one action each.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 11:15) They are joined with spaces. tmux-thumbs runs
   `@thumbs-multi-command` per pick; at least let the separator be a new line.
-- [ ] **Own alphabet.** (p3) [feature] (added 2026-12-11) What is left of upstream PR 188, and of tmux-thumbs PR 173.
-- [ ] **Make the hidden window in a session of its own.** (p3) [feature] (added 2026-12-11) The `[fingers]` window fires
-  the user's `window-linked` and `after-new-window` hooks each use. After sabrehagen 0ab87e49. Floating panes avoid it.
-- [ ] **Make floating panes the default?** (p3) [feature] (added 2026-12-11) Nick: benchmark them first,
-  then decide. They need tmux's development version.
-- [ ] **Space does nothing by itself.** (p3) [refactor] (added 2026-12-11) `fzf` is bound by `load-config` and ignored in
-  `view.cr`; the tmux config overrides it with extrakto. Remove it, or have it open the `matches` list.
+- [x] **Own alphabet.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 11:15) What is left of upstream PR 188, and of tmux-thumbs PR 173.
+- [x] **Make floating panes the default?** (p3) [feature] (added 2026-12-11) (done 2026-12-11 11:15) No: timed
+  (`whole-use-floating`), they take 1 to 2 ms more, and they need tmux's development version.
+- [x] **Space does nothing by itself.** (p3) [refactor] (added 2026-12-11) (done 2026-12-11 11:15) `fzf` was bound by `load-config` and ignored in
+  `view.cr`. Removed; the tmux config's extrakto binding stays.
 
-## 4. Speed, tests and docs
+## Completed
+
+### Speed, tests and docs (completed 2026-12-11)
 
 - [x] **Long lines of dashes are slow.** (p3) [perf] (added 2026-12-11) (done 2026-12-11 11:01) 8,000 characters without a match take 58 ms, 12,000
   with one nothing. It was `path` and `kubernetes-pod`.
-- [ ] **CI misses the benchmark's tests and has a dead job.** (p3) [chore] (added 2026-12-11) `dev/bench/bench_test.py` is
-  not run; `benchmark` still compares with upstream's `develop`.
-- [ ] **test-progress sees no single tests.** (p3) [test] (added 2026-12-11) `just test` gives no results per test, so a
+- [x] **CI misses the benchmark's tests and has a dead job.** (p3) [chore] (added 2026-12-11) (done 2026-12-11 11:15) `dev/bench/bench_test.py` is
+  not run; the `benchmark` job only runs in upstream's repo, so it stays.
+- [x] **test-progress sees no single tests.** (p3) [test] (added 2026-12-11) (done 2026-12-11 11:15) `just test` gives no results per test, so a
   run shows no progress. Print TAP from the end-to-end checks.
-- [ ] **Document `matches` and `show-match`.** (p3) [docs] (added 2026-12-11) fzx depends on their output, and only the
+- [x] **Document `matches` and `show-match`.** (p3) [docs] (added 2026-12-11) (done 2026-12-11 11:15) fzx depends on their output, and only the
   source describes it.
-
-## Completed
 
 ### What gets hinted (completed 2026-12-11)
 

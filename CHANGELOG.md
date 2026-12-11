@@ -6,6 +6,20 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.17.0] - 2026-12-11
+
+### Added
+
+- `@fingers-keep-colors`: the text around the matches keeps its colors.
+- `:select:`, an action that selects the match in copy mode.
+- `@fingers-highlight-style-NAME`: a highlight for one pattern.
+- `@fingers-alphabet-override`: letters of your own for the hints.
+- `@fingers-multi-separator`: what goes between the matches of multi mode.
+
+### Removed
+
+- The Space key in fingers mode, which did nothing.
+
 ## [2.16.0] - 2026-12-11
 
 ### Added

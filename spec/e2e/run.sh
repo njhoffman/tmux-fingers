@@ -307,6 +307,34 @@ check "excluded text is not" has "^vm 10.11"
 press "$(at 's/^in \([a-z]\)otes.*/\1/p')"
 check_eq "the action gets the line" "notes.txt 12" cat "$E2E_TMP/place"
 
+# :select:, letters of one's own, and a separator
+e2e_start "$two" @fingers-main-action :select: @fingers-alphabet-override xyz
+inner set-buffer kept
+enter_fingers --patterns ip
+check "hints use the letters given" has "^a [xyz]0.1.1.1 [xyz]0.2"
+press "$(at 's/^a .* \([xyz]\)0\.2.*/\1/p')"
+wait_for restored
+check_eq ":select: copies nothing" kept inner save-buffer -
+inner send-keys -t "$E2E_PANE" -X copy-selection
+check_eq ":select: selects the match" 10.2.2.2 inner save-buffer -
+
+e2e_start "$two" @fingers-multi-separator '\n'
+enter_fingers --patterns ip
+first="$(at 's/^a \([a-z]\)0\.1.*/\1/p')"
+second="$(at 's/^a .* \([a-z]\)0\.2.*/\1/p')"
+press Tab "$first" "$second" Tab
+wait_for ran
+check_eq "picks can be a line each" "10.1.1.1 10.2.2.2" eval 'xargs < "$E2E_TMP/action-stdin"; [[ "$(wc -l < "$E2E_TMP/action-stdin")" == 1 ]]'
+
+# Colors
+printf '\033[32mgreen\033[0m 10.1.1.1 \033[44mblue\033[0m\n' > "$E2E_TMP/colors.txt"
+e2e_start "$E2E_TMP/colors.txt" @fingers-keep-colors 1 @fingers-highlight-style-ip fg=red
+enter_fingers
+check "the pane keeps its colors" eval 'outer capture-pane -pe | grep -q "\[32mgreen.*\[44mblue"'
+check "a pattern has its own highlight" eval 'outer capture-pane -pe | grep -q "\[\(31\|38;5;1\)m\(.\[49m\)\?0.1.1.1"'
+press Escape
+wait_for restored
+
 # A pattern PCRE gives up on
 { printf 'x%.0s' {1..60}; printf '\n10.11.12.13\n'; } > "$E2E_TMP/hard.txt"
 e2e_start "$E2E_TMP/hard.txt" @fingers-pattern-hard '(x+x+)+y'
@@ -507,4 +535,5 @@ check_eq "emoji and tabs after wide characters stay in place" "$before" masked
 check "a hint over a wide character takes its place" has "^[a-z] 本x   end"
 press Escape
 
+echo "1..$E2E_CHECKS"
 ((E2E_FAILURES == 0)) || { echo "$E2E_FAILURES failed"; [[ -s "$E2E_TMP/log" ]] && cat "$E2E_TMP/log"; exit 1; }

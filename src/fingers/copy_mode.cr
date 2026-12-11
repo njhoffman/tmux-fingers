@@ -30,7 +30,12 @@ module Fingers
 
       send(pane_id, "clear-selection")
       send(pane_id, "goto-line", scroll.to_s)
-      move(pane_id, height - 1 - (up - scroll), column)
+      select_text(pane_id, height - 1 - (up - scroll), column, length)
+    end
+
+    # A pane in copy mode; length: characters
+    def self.select_text(pane_id : String, line : Int32, column : Int32, length : Int32)
+      move(pane_id, line, column)
       send(pane_id, "begin-selection")
 
       steps = query(pane_id, "\#{mode-keys}") == "vi" ? length - 1 : length
