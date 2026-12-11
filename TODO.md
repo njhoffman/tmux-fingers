@@ -1,17 +1,113 @@
 # tmux-fingers task list
 
-From a full scan on 2026-12-11: every source file, the specs and CI, all open
-upstream issues and pull requests, the closed ones still relevant, and the
-branches of every fork with recent commits (`docs/upstream.md` has that survey).
-Items marked **Decision** wait for an answer from Nick; the rest can be picked
-up as they are.
+From two full scans on 2026-12-11. The first took in every source file, the specs
+and CI, upstream's issues and pull requests, and the branches of every fork with
+recent commits (`docs/upstream.md` has that survey); the second went over them
+again, tried the suspected bugs out, and added tmux-thumbs and its forks. Items
+marked **Decision** wait for an answer from Nick; the rest can be picked up as
+they are.
 
 Reviewed: 2026-12-11
 
 Priority: `(p1)` urgent, `(p2)` normal, `(p3)` low.
 Categories: bug feature refactor docs test chore perf
 
-## 1. Release and install
+## 1. Reliability
+
+Those marked *reproduced* were seen in a private tmux server or a test program on 2026-12-11.
+
+- [ ] **An emoji with U+FE0F (the red heart, the warning sign) scrolls the hints off the screen.** (p1) [bug] (added 2026-12-11) *Reproduced*: the top
+  row disappears and an empty one shows below the emoji's. `CharWidth` counts a character followed by U+FE0F as one
+  column where tmux draws two, so the row is padded one too far and wraps. Joined emoji (with U+200D) need the same check.
+- [ ] **An action that prints after fingers ends gets I/O errors.** (p1) [bug] (added 2026-12-11) *Reproduced*: its
+  output is a pipe nobody reads once `tmux-fingers` exits, so a script with `set -e` stops half-way. Send it to a file
+  or `/dev/null`.
+- [ ] **Shrinking the window while hints show blanks them.** (p2) [bug] (added 2026-12-11) *Reproduced* from 80x24 to
+  60x20: they scroll away and only leaving brings the text back. Redraw on a resize, or leave fingers mode.
+- [ ] **A pattern that hits PCRE's match limit stops fingers silently.** (p2) [bug] (added 2026-12-11) *Reproduced* with
+  `(x+x+)+y`: the log has `match limit exceeded`, the screen nothing. Name the pattern in a message, and go on without
+  it. Upstream #113 saw it with the built-in ones.
+- [ ] **An action that fails says nothing.** (p2) [bug] (added 2026-12-11) *Reproduced* with `exit 3`: its errors only
+  reach `action-stderr`, which also grows for ever. Show a message when it cannot start or exits with an error.
+- [ ] **Text after a tab is misplaced when wide characters precede it.** (p2) [bug] (added 2026-12-11) *Reproduced*:
+  `日本<Tab>end` moves two columns. `Hinter#expand_tabs` counts characters, not columns.
+- [ ] **A hint over a wide character shifts the rest of the line.** (p2) [bug] (added 2026-12-11) *Reproduced* on
+  `日本x`: the letter takes one column of the two it replaces.
+- [ ] **Custom patterns affect each other.** (p2) [bug] (added 2026-12-11) *Reproduced*: all are joined into one regex,
+  so `(?i)` in one makes the later ones ignore case, and `\1` points at another group and never matches (a pattern
+  for quoted strings). Wrap each in `(?:)`, and refuse or renumber `\1`.
+- [ ] **Detaching in fingers mode leaves the prefix off.** (p2) [bug] (added 2026-12-11) *Reproduced*: the prefix stays
+  `None` for every session, and the pane hidden, until someone attaches and leaves fingers mode. Not tested: what
+  attaching again shows. Leave fingers mode when its client detaches.
+- [ ] **The prefix goes off in every session.** (p3) [bug] (added 2026-12-11) `set -g prefix None` also hits clients of
+  other sessions, while a session with a prefix of its own keeps it on and can leave fingers mode half-way. Set it
+  on the target session alone, and unset it after.
+- [ ] **Jump mode replaces the paste buffer and clipboard.** (p2) [bug] (added 2026-12-11) *Reproduced*: going to a match
+  copies it. **Decision**: should jump mode copy? (Recommended: no; `:jump:` as an action would still.)
+- [ ] **Picking the same match twice copies it twice.** (p3) [bug] (added 2026-12-11) *Reproduced* in multi mode. A
+  second pick should take it back.
+- [ ] **A `tmux-fingers` on PATH wins over the plugin's own.** (p2) [bug] (added 2026-12-11) `tmux-fingers.tmux` looks
+  there first, so an upstream binary from a package runs instead of the fork's. Prefer `bin/`.
+- [ ] **The install wizard reloads `~/.tmux.conf`.** (p3) [bug] (added 2026-12-11) This config is in `~/.config/tmux`.
+  Run `tmux-fingers.tmux` instead.
+
+## 2. What gets hinted
+
+- [ ] **URLs keep the characters around them.** (p2) [bug] (added 2026-12-11) *Reproduced*: `<https://a.b/c>` keeps `>`
+  and a URL in backticks keeps one, while `/wiki/A_(b)` loses `(b)`. Balance the brackets, as tmux-thumbs' PR 176 and
+  svart's fork do.
+- [ ] **Paths stop at `+`, `[`, `%`, `#` and `,`.** (p2) [bug] (added 2026-12-11) *Reproduced*: `/usr/include/c++/13/new`
+  gives two matches, `app/[id]/page.tsx` gives `/page.tsx`. tmux-thumbs allows brackets.
+- [ ] **Hex patterns match inside words.** (p2) [bug] (added 2026-12-11) *Reproduced*: `sha` hints `feedbac` in
+  "feedback" and `defaced`. Ask for word boundaries and a digit.
+- [ ] **More built-in patterns.** (p2) [feature] (added 2026-12-11) Missing: IPv6, email, hex colors, `s3://` and
+  `postgres://` URLs, capital-letter UUIDs, `renamed:` in git status. tmux-thumbs has IPv6, colors, markdown URLs and
+  docker digests. Each can be turned off with `,`.
+- [ ] **File names without a directory.** (p2) [feature] (added 2026-12-11) `README.md` gets no hint. Check names against
+  the pane's directory, so that only real files do; hellohake's tmux-thumbs fork goes by the look of them.
+- [ ] **`file:line` as one match.** (p2) [feature] (added 2026-12-11) `src/a.cr:12:3` copies only the path. With the line
+  kept, `fingers-open.sh` could open the editor there; upstream's `vim-like-actions` branch has the idea.
+- [ ] **Patterns to leave out.** (p3) [feature] (added 2026-12-11) An `@fingers-exclude-*` for text never to hint, such as
+  the prompt or clock times (flexphere's tmux-thumbs fork).
+- [ ] **Join paths and URLs that a program wrapped itself.** (p3) [feature] (added 2026-12-11) `-J` only joins what tmux
+  wrapped; Claude Code breaks lines with an indent. Simplest is xuyangy 653e5873: in multi mode Enter joins the picks
+  with no space. Guessing at it (markx b469ea02, hellohake's tmux-thumbs fork) joins lines that don't belong together.
+
+## 3. How it looks and what it does
+
+- [ ] **Keep the pane's colors behind the hints.** (p2) [feature] (added 2026-12-11) Everything is drawn in one backdrop
+  color, so diffs and test results lose theirs. The second most wanted thing in tmux-thumbs (#65, PR 148); sencer's
+  fork dims the colors instead of dropping them. `capture-pane -e` has them and `Hyperlinks.parse` already strips them.
+- [ ] **Select a match in copy mode instead of copying it.** (p2) [feature] (added 2026-12-11) For a match a few
+  characters off: adjust, then copy (tmux-thumbs #146). A `:select:` action; `CopyMode.show` does it for fzx.
+- [ ] **Hints in every pane of the window.** (p3) [feature] (added 2026-12-11) tmux-thumbs #165. Large: the pane swap,
+  `SavedState` and the hint letters are all for one pane.
+- [ ] **Colors by pattern.** (p3) [feature] (added 2026-12-11) URLs, paths and hashes told apart, as aaronedev's
+  tmux-thumbs fork does.
+- [ ] **Several picks, one action each.** (p3) [feature] (added 2026-12-11) They are joined with spaces. tmux-thumbs runs
+  `@thumbs-multi-command` per pick; at least let the separator be a new line.
+- [ ] **Own alphabet.** (p3) [feature] (added 2026-12-11) What is left of upstream PR 188, and of tmux-thumbs PR 173.
+- [ ] **Make the hidden window in a session of its own.** (p3) [feature] (added 2026-12-11) The `[fingers]` window fires
+  the user's `window-linked` and `after-new-window` hooks each use. After sabrehagen 0ab87e49. Floating panes avoid it.
+- [ ] **Make floating panes the default?** (p3) [feature] (added 2026-12-11) **Decision**, once `just bench` times them:
+  it does not yet. They need tmux's development version.
+- [ ] **Space does nothing by itself.** (p3) [refactor] (added 2026-12-11) `fzf` is bound by `load-config` and ignored in
+  `view.cr`; the tmux config overrides it with extrakto. Remove it, or have it open the `matches` list.
+
+## 4. Speed, tests and docs
+
+- [ ] **Long lines of dashes are slow.** (p3) [perf] (added 2026-12-11) 8,000 characters without a match take 58 ms, 12,000
+  with one nothing; `kubernetes-pod` is the likely cause.
+- [ ] **CI misses the benchmark's tests and has a dead job.** (p3) [chore] (added 2026-12-11) `dev/bench/bench_test.py` is
+  not run; `benchmark` still compares with upstream's `develop`.
+- [ ] **test-progress sees no single tests.** (p3) [test] (added 2026-12-11) `just test` gives no results per test, so a
+  run shows no progress. Print TAP from the end-to-end checks.
+- [ ] **Document `matches` and `show-match`.** (p3) [docs] (added 2026-12-11) fzx depends on their output, and only the
+  source describes it.
+
+## Completed
+
+### Release and install (completed 2026-12-11)
 
 - [x] **Roll 2.9.0 out to the live plugin, here and on charon.** (p1) [chore] (added 2026-12-11) (done 2026-12-11 07:41)
   Tmux config 0.69.0 pins it; built and reloaded on both.
@@ -28,7 +124,7 @@ Categories: bug feature refactor docs test chore perf
 - [x] **shard.yml asks for Crystal 1.19, this machine has 1.18.2.** (p3) [chore] (added 2026-12-11) (done 2026-12-11 10:20) It builds and passes,
   but CI and the Dockerfile use 1.19. 1.18 is also what keeps WSL1 working (upstream #174).
 
-## 2. Reliability
+### Reliability (completed 2026-12-11)
 
 - [x] **`:jump:` misses on wrapped lines and repeated matches.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 07:38) Found by reading, not yet
   reproduced. Outside jump mode `start.cr` captures with `-J`, so a target's line index counts joined lines while the
@@ -84,7 +180,7 @@ Categories: bug feature refactor docs test chore perf
 - [x] **State ignored XDG_STATE_HOME.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 07:22) The shard read
   `XDG_DATA_HOME` for it; it is no longer a dependency.
 
-## 3. Features
+### Features (completed 2026-12-11)
 
 - [x] **Hint the commands Claude gives to run.** (p1) [feature] (added 2026-12-11) (done 2026-12-11 07:22) Claude's global
   instructions (`~/.shell/claude/CLAUDE.global.md`, shell 0.213.0) have it write them as `$> COMMAND <$` on one line;
@@ -130,7 +226,7 @@ Categories: bug feature refactor docs test chore perf
 - [x] **Compare with the Rust port.** (p3) [chore] (added 2026-12-11) (done 2026-12-11 10:20) martintrojer/tmux-fingers-rs tracks upstream with
   live tmux tests and prebuilt binaries, without this fork's two features.
 
-## 4. Speed
+### Speed (completed 2026-12-11)
 
 - [x] **load-config starts about 90 tmux processes.** (p2) [perf] (added 2026-12-11) (done 2026-12-11 07:38) One per key, plus one per option,
   twice. twio142 03f26ac6 writes them to a file and sources it once; 0.99 s here (`just bench`, 2.8.0).
@@ -146,7 +242,7 @@ Categories: bug feature refactor docs test chore perf
   which does not optimize; `--release` is what upstream's downloads use. It is worth 20 ms of 62 on a dense screen: used by the
   wizard, `just bench` and the tmux config's plugins.sh.
 
-## 5. Tests and cleanup
+### Tests and cleanup (completed 2026-12-11)
 
 - [x] **Hinter specs assert nothing.** (p2) [test] (added 2026-12-11) (done 2026-12-11 07:38) The four older cases in `hinter_spec.cr` only check
   that nothing raises, and two never call `run`.
@@ -154,11 +250,6 @@ Categories: bug feature refactor docs test chore perf
   quickly can overtake each other. Wait for what should happen instead (Nick).
 - [x] **Run the end-to-end checks on older tmux.** (p3) [test] (added 2026-12-11) (done 2026-12-11 08:48) They use the installed one. The README
   promises 3.0. They pass on 3.0a to 3.6a, and CI runs them on all.
-- [ ] **Remove what the 2.0 rewrite left.** (p3) [chore] (added 2026-12-11) `spec/provisioning/` (Travis, bundler),
-  `spec/stubs/`, most of `spec/conf/`, unused helpers in `tmux.cr`, `commands/base.cr`. Upstream files: removing them
-  makes later merges harder, so best offered upstream.
-- [ ] **Format the sources.** (p3) [chore] (added 2026-12-11) `crystal tool format --check` fails on most upstream files.
-  Same trade-off.
 - [x] **Add end-to-end checks.** (p1) [test] (added 2026-12-11) (done 2026-12-11 07:22) `spec/e2e/run.sh`, 24 checks in
   private tmux servers; 16 failed before the fixes.
 - [x] **Write the project docs.** (p2) [docs] (added 2026-12-11) (done 2026-12-11 07:24) `CLAUDE.md`, `TODO.md`,

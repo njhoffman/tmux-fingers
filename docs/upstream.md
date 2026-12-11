@@ -56,9 +56,34 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 | hvalec427 | `89c99735` | Mnemonic hints | no: longer hints, in a less easy order |
 | sabrehagen | `97acc8d7` | Download the binary of this version | no: the wizard builds from source |
 | anhpt379 | `d31d5abe` | Own alphabet | PR 188 covers it |
-| markx | `b469ea02` | Multi-line highlights | not looked at closely |
+| markx | `b469ea02` | Join lines a program wrapped | no: joins any indented line after a match |
+| xuyangy | `653e5873` | Enter joins the picks of multi mode | in `TODO.md` |
+| sabrehagen | `0ab87e49` | The hidden window in its own session | in `TODO.md` |
 
-Two ports to Rust: [martintrojer/tmux-fingers-rs](https://github.com/martintrojer/tmux-fingers-rs)
+## tmux-thumbs
+
+[fcsonline/tmux-thumbs](https://github.com/fcsonline/tmux-thumbs), the Rust
+relative: last commit 2024-04-20, and an issue asks whether it goes on (#170).
+Most of its open issues are wrong columns around wide characters, as here. What
+is worth having from it and its forks is in `TODO.md`:
+
+| From | What |
+| --- | --- |
+| #65, PR 148, sencer | The pane's own colors behind the hints |
+| #146 | Select in copy mode instead of copying |
+| #165 | Hints in every pane |
+| PR 176, svart, hellohake | URLs without the brackets around them |
+| its patterns | IPv6, colors, docker digests, brackets in paths |
+| hellohake | File names alone; joining wrapped paths |
+| aaronedev | Colors by kind of match |
+| flexphere | Patterns to leave out |
+| `@thumbs-multi-command` | An action per pick |
+
+Not taken: running outside tmux, and the options this fork has in another form.
+
+## Ports to Rust
+
+Two: [martintrojer/tmux-fingers-rs](https://github.com/martintrojer/tmux-fingers-rs)
 (kept up with upstream 2.7.1) and marcelocra's branch
 `claude/tmux-fingers-crystal-rust-0618s4`.
 
