@@ -134,7 +134,7 @@ Categories: bug feature refactor docs test chore perf
 
 - [x] **load-config starts about 90 tmux processes.** (p2) [perf] (added 2026-12-11) (done 2026-12-11 07:38) One per key, plus one per option,
   twice. twio142 03f26ac6 writes them to a file and sources it once; 0.99 s here (`just bench`, 2.8.0).
-- [ ] **start makes a dozen tmux calls in a row.** (p3) [perf] (added 2026-12-11) xuyangy bbe92e92 batches them. The
+- [x] **start makes a dozen tmux calls in a row.** (p3) [perf] (added 2026-12-11) (done 2026-12-11 08:48) xuyangy bbe92e92 batches them. The
   listening part of that commit is in 2.8.0.
 
 - [x] **Track speed over time.** (p2) [test] (added 2026-12-11) (done 2026-12-11 07:33) `just bench`, with the history
@@ -147,8 +147,10 @@ Categories: bug feature refactor docs test chore perf
 
 - [x] **Hinter specs assert nothing.** (p2) [test] (added 2026-12-11) (done 2026-12-11 07:38) The four older cases in `hinter_spec.cr` only check
   that nothing raises, and two never call `run`.
-- [ ] **Run the end-to-end checks on older tmux.** (p3) [test] (added 2026-12-11) They use the installed one. The README
-  promises 3.0.
+- [x] **The end-to-end checks fail under load.** (p1) [test] (added 2026-12-11) (done 2026-12-11 08:48) They wait fixed times, and keys typed
+  quickly can overtake each other. Wait for what should happen instead (Nick).
+- [x] **Run the end-to-end checks on older tmux.** (p3) [test] (added 2026-12-11) (done 2026-12-11 08:48) They use the installed one. The README
+  promises 3.0. They pass on 3.0a to 3.6a, and CI runs them on all.
 - [ ] **Remove what the 2.0 rewrite left.** (p3) [chore] (added 2026-12-11) `spec/provisioning/` (Travis, bundler),
   `spec/stubs/`, most of `spec/conf/`, unused helpers in `tmux.cr`, `commands/base.cr`. Upstream files: removing them
   makes later merges harder, so best offered upstream.

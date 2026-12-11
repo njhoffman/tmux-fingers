@@ -6,6 +6,18 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.13.1] - 2026-12-11
+
+### Changed
+
+- Fingers mode starts and ends with 9 calls to tmux instead of 16.
+
+### Fixed
+
+- Letters typed quickly could arrive in the wrong order on a busy machine.
+- tmux 3.0 and 3.1: error messages and the copied notification did not show.
+- tmux 3.0: a key pressed after tmux-fingers was killed did not put the pane back.
+
 ## [2.13.0] - 2026-12-11
 
 ### Added
