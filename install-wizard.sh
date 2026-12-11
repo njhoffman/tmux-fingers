@@ -15,8 +15,8 @@ function finish {
   fi
 
   if [[ $exit_code -eq 0 ]]; then
-    echo "Reloading tmux.conf"
-    tmux source ~/.tmux.conf
+    echo "Loading tmux-fingers"
+    "$CURRENT_DIR/tmux-fingers.tmux"
     exit 0
   else
     echo "Something went wrong. Please any key to close this window"

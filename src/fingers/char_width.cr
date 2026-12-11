@@ -27,10 +27,68 @@ module Fingers
     # Combining marks, joiners and variation selectors
     ZERO = [0x0300..0x036F, 0x200B..0x200F, 0x20D0..0x20FF, 0xFE00..0xFE0F, 0xFE20..0xFE2F]
 
+    JOINER           = '\u200d'
+    EMOJI_VARIATION  = '\ufe0f'
+
     def self.of(text : String) : Int32
       return text.size if text.ascii_only?
 
-      text.each_char.sum { |char| of(char) }
+      size = 0
+      each(text) { |_, taken| size += taken }
+      size
+    end
+
+    # Every character with the columns it adds. One that makes an emoji of the
+    # character before it, or joins two, takes part in that one.
+    def self.each(text : String, &)
+      previous = nil
+      last = 0
+
+      text.each_char do |char|
+        taken = if char == EMOJI_VARIATION
+                  last == 1 ? 1 : 0
+                elsif previous == JOINER
+                  0
+                else
+                  of(char)
+                end
+
+        yield char, taken
+
+        last = taken if taken > 0
+        last = 2 if char == EMOJI_VARIATION
+        previous = char
+      end
+    end
+
+    # The text without its first columns. Half of a wide character becomes a space.
+    def self.drop_first(text : String, columns : Int32) : String
+      taken = 0
+      String.build do |io|
+        each(text) do |char, width|
+          if taken < columns || (width == 0 && taken == columns)
+            taken += width
+            io << " " * (taken - columns) if taken > columns
+          else
+            io << char
+            taken = columns + 1
+          end
+        end
+      end
+    end
+
+    # The text without its last columns
+    def self.drop_last(text : String, columns : Int32) : String
+      keep = {of(text) - columns, 0}.max
+      taken = 0
+      kept = String.build do |io|
+        each(text) do |char, width|
+          break if taken + width > keep
+          io << char
+          taken += width
+        end
+      end
+      kept + " " * (keep - taken)
     end
 
     def self.of(char : Char) : Int32

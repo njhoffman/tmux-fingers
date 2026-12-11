@@ -1,3 +1,4 @@
+require "./char_width"
 require "./config"
 require "./types"
 
@@ -80,13 +81,10 @@ module Fingers
 
     private def chop_highlight(hint, highlight)
       if hint_position == "right"
-        highlight[0..-(hint.size + 1)] || ""
+        CharWidth.drop_last(highlight, hint.size)
       else
-        highlight[hint.size..-1] || ""
+        CharWidth.drop_first(highlight, hint.size)
       end
-    rescue
-      puts "failed for hint '#{hint}' and '#{highlight}'"
-      ""
     end
   end
 end

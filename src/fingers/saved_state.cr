@@ -13,13 +13,15 @@ module Fingers
     property pid : Int64
     # tells tmux servers with the same pid apart
     property server_start : String
+    property session : String
+    # the session's own options, nil where it follows the global ones
     property prefix : String | Nil
     property prefix2 : String | Nil
     property key_table : String | Nil
     property target_pane : String | Nil
     property fingers_pane : String | Nil
 
-    def initialize(@server_start, prefix, prefix2, @key_table)
+    def initialize(@server_start, @session, prefix, prefix2, @key_table)
       @prefix = SavedState.key(prefix)
       @prefix2 = SavedState.key(prefix2)
       @pid = Process.pid.to_i64
@@ -70,10 +72,8 @@ module Fingers
 
     def restore_keys(tmux : Tmux)
       # first: without it every key would stay ours
-      commands = [(table = key_table) ? ["set-option", "key-table", table] : ["set-option", "-u", "key-table"]]
-
-      {"prefix" => prefix, "prefix2" => prefix2}.each do |option, value|
-        commands << ["set-option", "-g", option, value] if value
+      commands = {"key-table" => key_table, "prefix" => prefix, "prefix2" => prefix2}.map do |option, value|
+        value ? ["set-option", "-t", session, option, value] : ["set-option", "-u", "-t", session, option]
       end
 
       # last: it fails without a client

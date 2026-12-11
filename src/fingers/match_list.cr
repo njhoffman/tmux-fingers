@@ -1,4 +1,5 @@
 require "./hyperlinks"
+require "./pattern_join"
 require "./pattern_set"
 require "./screen_position"
 
@@ -18,7 +19,7 @@ module Fingers
     # lines: joined, as capture-pane -J prints them; patterns by name
     def initialize(@lines : Array(String), patterns : Hash(String, String), @width : Int32, @links = {} of Int32 => Array(Hyperlinks::Link))
       @regexes = patterns.map { |name, pattern| {name, Regex.new(pattern)} }
-      @pattern = patterns.empty? ? /(?!)/ : Regex.new("(#{patterns.values.join('|')})")
+      @pattern = patterns.empty? ? /(?!)/ : Regex.new(PatternJoin.join(patterns.values))
     end
 
     # The lowest in the pane first

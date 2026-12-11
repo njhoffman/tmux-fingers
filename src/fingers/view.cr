@@ -41,15 +41,35 @@ module Fingers
       hide_cursor
 
       begin
-        hinter.run
+        run_hinter
       rescue e
         Log.fatal { e }
+        show_error(e.message || e.class.name)
         request_exit!
       end
     end
 
+    private def run_hinter
+      hinter.run
+    rescue e : Regex::Error
+      failing = hinter.drop_failing_patterns
+      raise e if failing.empty?
+
+      names = failing.map { |pattern| @patterns.all.key_for?(pattern) || pattern }
+      show_error("left out, too slow or complex for this text: #{names.join(", ")}")
+      hinter.run
+    end
+
+    private def show_error(message)
+      Log.error { message }
+      tmux.display_message(Tmux.escape_format("[tmux-fingers] #{message}"), 5000)
+    end
+
     def process_input(input : String)
       command, *args = input.split(":")
+
+      # unlike exit, whatever is shown
+      return request_exit! if command == "quit"
 
       if state.show_help
         state.show_help = false
@@ -200,13 +220,23 @@ module Fingers
 
     private def handle_match(match)
       if state.multi_mode
-        state.multi_matches << match
-        state.selected_hints << state.input
+        pick(match)
         state.input = ""
         render
       else
         state.result = match
         request_exit!
+      end
+    end
+
+    # Picking a match again takes it back
+    private def pick(match)
+      if index = state.multi_matches.index(match)
+        state.multi_matches.delete_at(index)
+        state.selected_hints.delete(state.input)
+      else
+        state.multi_matches << match
+        state.selected_hints << state.input
       end
     end
 

@@ -24,8 +24,8 @@ module Fingers
     private def self.walk(text : String, width : Int32) : Tuple(Int32, Int32, Int32)
       row = characters = cells = 0
 
-      text.each_char do |char|
-        taken = char == '\t' ? 8 - cells % 8 : CharWidth.of(char)
+      CharWidth.each(text) do |char, taken|
+        taken = 8 - cells % 8 if char == '\t'
         if cells + taken > width
           row += 1
           characters = cells = 0

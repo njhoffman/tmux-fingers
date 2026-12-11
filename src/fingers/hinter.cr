@@ -4,6 +4,7 @@ require "./match_formatter"
 require "./types"
 require "./char_width"
 require "./hyperlinks"
+require "./pattern_join"
 
 module Fingers
   struct Target
@@ -24,6 +25,8 @@ module Fingers
     @n_matches : Int32 | Nil
     @reuse_hints : Bool
     @hint_position : String
+
+    ERASE_TO_END = "\e[K"
 
     def initialize(
       input : Array(String),
@@ -98,21 +101,32 @@ module Fingers
       :target_by_text
 
     def process_line(line, line_index, ending)
-      tab_positions = tab_positions_for(line)
-      result = hint_line(line, line_index)
-      initial_length = result.size
-      result = expand_tabs(result, tab_positions)
-      tab_correction = result.size - initial_length
+      result = expand_tabs(hint_line(line, line_index), tab_sizes_for(line))
 
-      result = Fingers.config.backdrop_style + result
-      padding_amount = (width - Fingers::CharWidth.of(line) - tab_correction)
-      padding = padding_amount > 0 ? " " * padding_amount : ""
-      output.print(result + padding + ending)
+      # The rest of the row is erased, not filled: how wide tmux draws some
+      # emoji depends on its version, and a column too many scrolls the screen
+      output.print(Fingers.config.backdrop_style + result + ERASE_TO_END + ending)
     end
 
     def pattern : Regex
       # with every pattern off, one that matches nothing
-      @pattern ||= Regex.new(patterns.empty? ? "(?!)" : "(#{patterns.join('|')})")
+      @pattern ||= Regex.new(patterns.empty? ? "(?!)" : PatternJoin.join(patterns))
+    end
+
+    # Takes out the patterns that cannot cope with these lines (PCRE gives up on
+    # some), and tells which
+    def drop_failing_patterns : Array(String)
+      failing = patterns.reject do |pattern|
+        # with another, as alone PCRE knows sooner that some cannot match
+        regex = Regex.new(PatternJoin.join([pattern, "\\b\\B"]))
+        lines.each { |line| line.scan(regex) { } }
+        true
+      rescue Regex::Error
+        false
+      end
+
+      change(patterns - failing, @hyperlinks)
+      failing
     end
 
     def hints : Array(String)
@@ -287,30 +301,29 @@ module Fingers
       candidates.sum(&.size)
     end
 
-    def tab_positions_for(line)
-      positions = [] of Int32
-      offset = 0
+    # How many columns each tab takes
+    def tab_sizes_for(line) : Array(Int32)
+      sizes = [] of Int32
+      return sizes unless line.includes?('\t')
 
-      loop do
-        index = line.index("\t", offset)
-
-        break unless index
-        positions << index
-        offset = index + 1
+      cells = 0
+      CharWidth.each(line) do |char, taken|
+        if char == '\t'
+          # it stops at the end of the row
+          taken = {8 - cells % 8, {width - 1 - cells, 0}.max}.min
+          sizes << taken
+        end
+        cells = 0 if cells + taken > width
+        cells += taken
       end
 
-      positions
+      sizes
     end
 
-    def expand_tabs(line, tab_positions)
-      correction = 0
-      line.gsub(/\t/) do |_|
-        tab_position = tab_positions.shift?
-        next "\t" unless tab_position
-        spaces = 8 - ((tab_position + correction) % 8)
-        correction += spaces - 1
-        " " * spaces
-      end
+    def expand_tabs(line, sizes)
+      return line if sizes.empty?
+
+      line.gsub(/\t/) { (size = sizes.shift?) ? " " * size : "\t" }
     end
 
     private property lines : Array(String)

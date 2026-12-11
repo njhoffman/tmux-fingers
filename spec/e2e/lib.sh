@@ -127,7 +127,11 @@ start_fingers() {
   inner run-shell -b "$E2E_ROOT/bin/tmux-fingers start $E2E_PANE $* >> $E2E_TMP/log 2>&1"
   wait_for started_after "$before"
 }
-started_after() { [[ -n "$(running_pid)" && "$(running_pid)" != "$1" ]] && in_fingers; }
+started_after() {
+  local pid
+  pid="$(running_pid)"
+  [[ -n "$pid" && "$pid" != "$1" ]] && in_fingers
+}
 enter_fingers() { start_fingers "$@"; }
 
 # press_until CMD KEY: KEY again and again until CMD succeeds

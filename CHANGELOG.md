@@ -6,6 +6,29 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-11
+
+### Changed
+
+- Jump mode no longer copies the match. `:jump:` as an action still does.
+- Fingers mode only turns off the prefix of its own session.
+- It ends when the window changes size, or when nobody is attached any more.
+- A failed action, and an error that ends fingers mode, show a message. What the last action printed is in
+  `action-output` in the state directory.
+- The plugin runs its own binary rather than one on PATH.
+
+### Fixed
+
+- Emoji made of two characters, such as the warning sign, scrolled the hints off the screen.
+- An action that printed something after fingers mode had ended got an I/O error.
+- A pattern that PCRE gives up on stopped fingers; now it is left out, and named.
+- `(?i)` in a custom pattern also applied to the patterns after it, and `\1` never matched.
+- Text after a tab moved when there were wide characters before it, and after a hint over one.
+- Picking a match twice in multi mode copied it twice; now the second time takes it back.
+- With the help or the pattern list open, a signal or a second start did not end fingers mode.
+- With several sessions, the pane could go to another one while the hints showed.
+- After a build, the install wizard loaded `~/.tmux.conf`, which may not be the config.
+
 ## [2.14.0] - 2026-12-11
 
 ### Added

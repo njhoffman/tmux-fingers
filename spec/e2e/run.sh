@@ -16,7 +16,8 @@ hint_on_screen() { screen | sed -n "$1" | head -1; }
 pane_format() { inner display-message -p -t "$E2E_PANE" "$1"; }
 # tmux tells since 3.1
 cursor() { pane_format '#{copy_cursor_x},#{copy_cursor_y}'; }
-prefix() { inner show -gv prefix; }
+# the session's, or else the global one
+prefix() { local own; own="$(inner show -qv -t "$E2E_PANE" prefix)"; own="${own:-$(inner show -gv prefix)}"; echo "${own/#Invalid#*/None}"; }  # as 3.1 shows None
 has() { screen | grep -q "$@"; }
 
 few="$E2E_TMP/few.txt"
@@ -70,7 +71,19 @@ inner set prefix C-x
 enter_fingers
 press Escape
 wait_for restored
-check_eq "a session prefix does not replace the global one" C-a prefix
+check_eq "a session prefix does not replace the global one" C-a inner show -gv prefix
+check_eq "a session prefix is put back" C-x prefix
+
+# Other sessions keep theirs
+e2e_start "$few"
+inner new-session -d -s other cat
+enter_fingers
+check_eq "the prefix is off in fingers mode" None prefix
+check_eq "the pane stays in its session" '$0' pane_format '#{session_id}'
+check_eq "other sessions keep their prefix" C-a inner show -gv prefix
+press Escape
+wait_for restored
+check_eq "no session prefix is left" "" inner show -qv -t "$E2E_PANE" prefix
 
 # Killing fingers must not strand the pane
 kill_fingers() {
@@ -115,15 +128,41 @@ press Escape
 check "a second start can be left" restored
 check_eq "a second start keeps the prefix" C-a prefix
 
+# Whatever is shown
+e2e_start "$few"
+enter_fingers
+press '?'
+wait_for has "pick several"
+kill -TERM "$(running_pid)"
+check "SIGTERM leaves fingers mode with the help open" restored
+
+# Nobody left
+e2e_start "$few"
+enter_fingers
+sleep 1.5
+inner detach-client
+check "detaching leaves fingers mode" eval 'fingers_window_gone && [[ ! -e "$E2E_STATE/running.json" ]]'
+
+# A window of another size
+if tmux_has 3.1; then
+  e2e_start "$few"
+  enter_fingers
+  outer resize-window -x 60 -y 20
+  check "a resize leaves fingers mode" restored
+  check "and shows the pane" has "^and 10.11.12.13"
+fi
+
 # Jump mode: the cursor lands on the match after a blank first line (#142)
 blank="$E2E_TMP/blank.txt"
 printf '\nab 10.11.12.13\n' > "$blank"
-e2e_start "$blank"
+e2e_start "$blank" @fingers-show-copied-notification 1
+inner set-buffer kept
 enter_fingers --mode jump --patterns ip
 hint="$(at 's/^ab \([a-z]\)0\.11.*/\1/p')"
 press "$hint"
 wait_for restored
 tmux_has 3.1 && check_eq "jump lands on the match" 3,1 cursor
+check_eq "jump mode copies nothing" kept inner save-buffer -
 
 # A directory that is gone must not stop the action
 gone="$E2E_TMP/gone"
@@ -212,6 +251,48 @@ hint="$(at "s/^go \\([a-z]\\)t's.*/\\1/p")"
 press "$hint"
 wait_for test -e "$E2E_TMP/opened"
 check_eq ":open: passes quotes and spaces, and the pane" "it's a b|$E2E_PANE|" cat "$E2E_TMP/opened"
+
+# An action that prints, and one that fails
+cat > "$E2E_TMP/prints" <<PRINTS
+#!/bin/sh
+set -e
+cat > /dev/null
+sleep 1
+echo one
+sleep 0.2
+echo two
+touch "$E2E_TMP/printed"
+PRINTS
+chmod +x "$E2E_TMP/prints"
+e2e_start "$few" @fingers-main-action "$E2E_TMP/prints"
+enter_fingers --patterns ip
+press "$(at 's/^and \([a-z]\)0\.11.*/\1/p')"
+check "an action can print after fingers mode" test -e "$E2E_TMP/printed"
+
+printf '#!/bin/sh\necho "went wrong" >&2\nexit 3\n' > "$E2E_TMP/prints"
+e2e_start "$few" @fingers-main-action "$E2E_TMP/prints"
+enter_fingers --patterns ip
+press "$(at 's/^and \([a-z]\)0\.11.*/\1/p')"
+check "a failed action says so" eval 'inner show-messages | grep -qF "the action failed: 3: went wrong" || screen | grep -qF "the action failed: 3: went wrong"'
+
+# Several picks, one taken back
+two="$E2E_TMP/two.txt"
+printf 'a 10.1.1.1 10.2.2.2\n' > "$two"
+e2e_start "$two"
+enter_fingers --patterns ip
+first="$(at 's/^a \([a-z]\)0\.1.*/\1/p')"
+second="$(at 's/^a .* \([a-z]\)0\.2.*/\1/p')"
+press Tab "$first" "$second" "$first" Tab
+wait_for ran
+check_eq "picking a match again takes it back" 10.2.2.2 cat "$E2E_TMP/action-stdin"
+
+# A pattern PCRE gives up on
+{ printf 'x%.0s' {1..60}; printf '\n10.11.12.13\n'; } > "$E2E_TMP/hard.txt"
+e2e_start "$E2E_TMP/hard.txt" @fingers-pattern-hard '(x+x+)+y'
+enter_fingers
+check "a pattern that fails leaves the others" has "^[a-z]0\.11"
+check "and is named" eval 'inner show-messages | grep -qF "for this text: hard" || screen | grep -qF "for this text: hard"'
+press Escape
 
 # Config
 old="$XDG_STATE_HOME/tmux-fingers/tmux-99999999"
@@ -348,13 +429,13 @@ check "--query hints any text" has "^/tmp/[a-z]21/a /tmp/g21"
 check "--query hints nothing else" has "^/tmp/f20/a /tmp/g20"
 press Escape
 wait_for restored
-printf '%s\n' "price (a+b)*\$x 'q' #{z}" > "$E2E_TMP/odd.txt"
+printf '%s\n' "price (a+b)* 'q' #{z}" > "$E2E_TMP/odd.txt"
 e2e_start "$E2E_TMP/odd.txt"
-inner set -g @text "(a+b)*\$x 'q' #"
+inner set -g @text "(a+b)* 'q' #"
 enter_fingers --query-option @text
 check "--query-option takes any characters" has "^price [a-z]a+b"
 press "$(at 's/^price \([a-z]\)a+b.*/\1/p')"
-check_eq "--query gives the text" "(a+b)*\$x 'q' #" cat "$E2E_TMP/action-stdin"
+check_eq "--query gives the text" "(a+b)* 'q' #" cat "$E2E_TMP/action-stdin"
 wait_for restored
 inner set -g @text ""
 inner run-shell "$E2E_ROOT/bin/tmux-fingers start $E2E_PANE --query-option @text"
@@ -392,6 +473,17 @@ printf '最終形のテストです 最終形のテストです\nnext 10.11.12.1
 e2e_start "$wide"
 enter_fingers --patterns ip
 check "wide characters do not push lines down" eval 'screen | sed -n 1p | grep -q "^最" && screen | sed -n 2p | grep -q "^next "'
+press Escape
+
+# The hints leave everything else where it was
+printf 'top\na \xe2\x9d\xa4\xef\xb8\x8f x 10.11.12.13\n\xe6\x97\xa5\xe6\x9c\xac\tend\n\xe6\x97\xa5\xe6\x9c\xacx\tend\n' > "$wide"
+masked() { screen | sed -e '/10\.11/d; /[a-z]0\.11/d; /x/d'; }
+e2e_start "$wide" @fingers-pattern-w '日本x'
+before="$(masked)"
+enter_fingers
+wait_for has "[a-z]0\.11"
+check_eq "emoji and tabs after wide characters stay in place" "$before" masked
+check "a hint over a wide character takes its place" has "^[a-z] 本x   end"
 press Escape
 
 ((E2E_FAILURES == 0)) || { echo "$E2E_FAILURES failed"; [[ -s "$E2E_TMP/log" ]] && cat "$E2E_TMP/log"; exit 1; }

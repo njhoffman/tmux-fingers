@@ -178,8 +178,8 @@ class Tmux
     end
   end
 
-  def create_window(name, cmd, _pane_width, _pane_height)
-    output = exec("new-window -c '\#{pane_current_path}' -P -d -n '#{name}' -F '#{WINDOW_FORMAT}' '#{cmd}'").chomp
+  def create_window(name, cmd, session)
+    output = exec("new-window -t '#{session}:' -c '\#{pane_current_path}' -P -d -n '#{name}' -F '#{WINDOW_FORMAT}' '#{cmd}'").chomp
 
     Window.from_json(output)
   end
@@ -245,11 +245,11 @@ class Tmux
   end
 
   # Takes over the keyboard
-  def grab_keys(table)
+  def grab_keys(table, session)
     exec_all([
-      ["set-option", "-g", "prefix", "None"],
-      ["set-option", "-g", "prefix2", "None"],
-      ["set-option", "key-table", table],
+      ["set-option", "-t", session, "prefix", "None"],
+      ["set-option", "-t", session, "prefix2", "None"],
+      ["set-option", "-t", session, "key-table", table],
       ["switch-client", "-T", table],
     ])
   end

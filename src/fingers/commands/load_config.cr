@@ -3,6 +3,7 @@ require "file_utils"
 require "./base"
 require "../dirs"
 require "../config"
+require "../pattern_join"
 require "../saved_state"
 require "../options"
 require "../options/*"
@@ -68,7 +69,7 @@ class Fingers::Commands::LoadConfig < Cling::Command
     kept = {} of String => String
 
     config.patterns.each do |name, pattern|
-      Regex.new("(#{[*kept.values, pattern].join('|')})")
+      Regex.new(PatternJoin.join([*kept.values, pattern]))
       kept[name] = pattern
     rescue e : ArgumentError
       errors << "#{to_tmux_option("pattern-#{name}")}: does not work with the other patterns: #{e.message}"

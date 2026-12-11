@@ -12,45 +12,6 @@ Reviewed: 2026-12-11
 Priority: `(p1)` urgent, `(p2)` normal, `(p3)` low.
 Categories: bug feature refactor docs test chore perf
 
-## 1. Reliability
-
-Those marked *reproduced* were seen in a private tmux server or a test program on 2026-12-11.
-
-- [ ] **An emoji with U+FE0F (the red heart, the warning sign) scrolls the hints off the screen.** (p1) [bug] (added 2026-12-11) *Reproduced*: the top
-  row disappears and an empty one shows below the emoji's. `CharWidth` counts a character followed by U+FE0F as one
-  column where tmux draws two, so the row is padded one too far and wraps. Joined emoji (with U+200D) need the same check.
-- [ ] **An action that prints after fingers ends gets I/O errors.** (p1) [bug] (added 2026-12-11) *Reproduced*: its
-  output is a pipe nobody reads once `tmux-fingers` exits, so a script with `set -e` stops half-way. Send it to a file
-  or `/dev/null`.
-- [ ] **Shrinking the window while hints show blanks them.** (p2) [bug] (added 2026-12-11) *Reproduced* from 80x24 to
-  60x20: they scroll away and only leaving brings the text back. Redraw on a resize, or leave fingers mode.
-- [ ] **A pattern that hits PCRE's match limit stops fingers silently.** (p2) [bug] (added 2026-12-11) *Reproduced* with
-  `(x+x+)+y`: the log has `match limit exceeded`, the screen nothing. Name the pattern in a message, and go on without
-  it. Upstream #113 saw it with the built-in ones.
-- [ ] **An action that fails says nothing.** (p2) [bug] (added 2026-12-11) *Reproduced* with `exit 3`: its errors only
-  reach `action-stderr`, which also grows for ever. Show a message when it cannot start or exits with an error.
-- [ ] **Text after a tab is misplaced when wide characters precede it.** (p2) [bug] (added 2026-12-11) *Reproduced*:
-  `日本<Tab>end` moves two columns. `Hinter#expand_tabs` counts characters, not columns.
-- [ ] **A hint over a wide character shifts the rest of the line.** (p2) [bug] (added 2026-12-11) *Reproduced* on
-  `日本x`: the letter takes one column of the two it replaces.
-- [ ] **Custom patterns affect each other.** (p2) [bug] (added 2026-12-11) *Reproduced*: all are joined into one regex,
-  so `(?i)` in one makes the later ones ignore case, and `\1` points at another group and never matches (a pattern
-  for quoted strings). Wrap each in `(?:)`, and refuse or renumber `\1`.
-- [ ] **Detaching in fingers mode leaves the prefix off.** (p2) [bug] (added 2026-12-11) *Reproduced*: the prefix stays
-  `None` for every session, and the pane hidden, until someone attaches and leaves fingers mode. Not tested: what
-  attaching again shows. Leave fingers mode when its client detaches.
-- [ ] **The prefix goes off in every session.** (p3) [bug] (added 2026-12-11) `set -g prefix None` also hits clients of
-  other sessions, while a session with a prefix of its own keeps it on and can leave fingers mode half-way. Set it
-  on the target session alone, and unset it after.
-- [ ] **Jump mode replaces the paste buffer and clipboard.** (p2) [bug] (added 2026-12-11) *Reproduced*: going to a match
-  copies it. **Decision**: should jump mode copy? (Recommended: no; `:jump:` as an action would still.)
-- [ ] **Picking the same match twice copies it twice.** (p3) [bug] (added 2026-12-11) *Reproduced* in multi mode. A
-  second pick should take it back.
-- [ ] **A `tmux-fingers` on PATH wins over the plugin's own.** (p2) [bug] (added 2026-12-11) `tmux-fingers.tmux` looks
-  there first, so an upstream binary from a package runs instead of the fork's. Prefer `bin/`.
-- [ ] **The install wizard reloads `~/.tmux.conf`.** (p3) [bug] (added 2026-12-11) This config is in `~/.config/tmux`.
-  Run `tmux-fingers.tmux` instead.
-
 ## 2. What gets hinted
 
 - [ ] **URLs keep the characters around them.** (p2) [bug] (added 2026-12-11) *Reproduced*: `<https://a.b/c>` keeps `>`
@@ -89,8 +50,8 @@ Those marked *reproduced* were seen in a private tmux server or a test program o
 - [ ] **Own alphabet.** (p3) [feature] (added 2026-12-11) What is left of upstream PR 188, and of tmux-thumbs PR 173.
 - [ ] **Make the hidden window in a session of its own.** (p3) [feature] (added 2026-12-11) The `[fingers]` window fires
   the user's `window-linked` and `after-new-window` hooks each use. After sabrehagen 0ab87e49. Floating panes avoid it.
-- [ ] **Make floating panes the default?** (p3) [feature] (added 2026-12-11) **Decision**, once `just bench` times them:
-  it does not yet. They need tmux's development version.
+- [ ] **Make floating panes the default?** (p3) [feature] (added 2026-12-11) Nick: benchmark them first,
+  then decide. They need tmux's development version.
 - [ ] **Space does nothing by itself.** (p3) [refactor] (added 2026-12-11) `fzf` is bound by `load-config` and ignored in
   `view.cr`; the tmux config overrides it with extrakto. Remove it, or have it open the `matches` list.
 
@@ -106,6 +67,49 @@ Those marked *reproduced* were seen in a private tmux server or a test program o
   source describes it.
 
 ## Completed
+
+### Reliability (completed 2026-12-11)
+
+Those marked *reproduced* were seen in a private tmux server or a test program on 2026-12-11.
+
+- [x] **An emoji with U+FE0F (the red heart, the warning sign) scrolls the hints off the screen.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced*: the top
+  row disappears and an empty one shows below the emoji's. `CharWidth` counts a character followed by U+FE0F as one
+  column where tmux draws two, so the row is padded one too far and wraps. Joined emoji (with U+200D) need the same check.
+- [x] **An action that prints after fingers ends gets I/O errors.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced*: its
+  output is a pipe nobody reads once `tmux-fingers` exits, so a script with `set -e` stops half-way. Send it to a file
+  or `/dev/null`.
+- [x] **Shrinking the window while hints show blanks them.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced* from 80x24 to
+  60x20: they scroll away and only leaving brings the text back. Redraw on a resize, or leave fingers mode.
+- [x] **A pattern that hits PCRE's match limit stops fingers silently.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced* with
+  `(x+x+)+y`: the log has `match limit exceeded`, the screen nothing. Name the pattern in a message, and go on without
+  it. Upstream #113 saw it with the built-in ones.
+- [x] **An action that fails says nothing.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced* with `exit 3`: its errors only
+  reach `action-stderr`, which also grows for ever. Show a message when it cannot start or exits with an error.
+- [x] **Text after a tab is misplaced when wide characters precede it.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced*:
+  `日本<Tab>end` moves two columns. `Hinter#expand_tabs` counts characters, not columns.
+- [x] **A hint over a wide character shifts the rest of the line.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced* on
+  `日本x`: the letter takes one column of the two it replaces.
+- [x] **Custom patterns affect each other.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced*: all are joined into one regex,
+  so `(?i)` in one makes the later ones ignore case, and `\1` points at another group and never matches (a pattern
+  for quoted strings). Wrap each in `(?:)`, and refuse or renumber `\1`.
+- [x] **Detaching in fingers mode leaves the prefix off.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced*: the prefix stays
+  `None` for every session, and the pane hidden, until someone attaches and leaves fingers mode. Not tested: what
+  attaching again shows. Leave fingers mode when its client detaches.
+- [x] **The prefix goes off in every session.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 10:56) `set -g prefix None` also hits clients of
+  other sessions, while a session with a prefix of its own keeps it on and can leave fingers mode half-way. Set it
+  on the target session alone, and unset it after.
+- [x] **Jump mode replaces the paste buffer and clipboard.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced*: going to a match
+  copies it. Nick: it should not; `:jump:` as an action
+  still does.
+- [x] **Picking the same match twice copies it twice.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 10:56) *Reproduced* in multi mode. A
+  second pick should take it back.
+- [x] **A `tmux-fingers` on PATH wins over the plugin's own.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 10:56) `tmux-fingers.tmux` looks
+  there first, so an upstream binary from a package runs instead of the fork's. Prefer `bin/`.
+- [x] **The install wizard reloads `~/.tmux.conf`.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 10:56) This config is in `~/.config/tmux`.
+  Run `tmux-fingers.tmux` instead.
+
+- [x] **The help or the pattern list keeps fingers mode open.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 10:56) While one shows, SIGTERM
+  or a second start only closes it.
 
 ### Release and install (completed 2026-12-11)
 

@@ -20,8 +20,12 @@ module Fingers
     )
     end
 
-    def run
-      tmux.set_buffer(copied_text, Fingers.config.use_system_clipboard)
+    # What the last action printed
+    OUTPUT_PATH = ::Fingers::Dirs::ROOT / "action-output"
+
+    # The process it started, if any
+    def run : Process | Nil
+      tmux.set_buffer(copied_text, Fingers.config.use_system_clipboard) unless mode == "jump"
 
       return if final_shell_command.nil? || final_shell_command.not_nil!.empty?
 
@@ -29,21 +33,40 @@ module Fingers
       cmd_path = Path[cmd_path].expand(home: true).to_s if cmd_path.starts_with?("~/")
       args << expanded_match.to_s if mode != "jump" && action == ":open:"
 
+      # a file, as an action can outlive the process that would read a pipe
+      log = File.open(OUTPUT_PATH, "w")
+
       cmd = Process.new(
         cmd_path,
         args,
         input: :pipe,
-        output: :pipe,
-        error: File.open(::Fingers::Dirs::ROOT / "action-stderr", "a"),
+        output: log,
+        error: log,
         chdir: working_directory,
         env: action_env
       )
 
-      cmd.input.print(action == ":copy-line:" ? copied_text : expanded_match)
-      cmd.input.flush
+      log.close
+
+      begin
+        cmd.input.print(action == ":copy-line:" ? copied_text : expanded_match)
+        cmd.input.close
+      rescue IO::Error
+        # not every action reads it
+      end
+
+      cmd
     end
 
     private getter :match, :modifier, :hint, :original_pane, :offset, :mode, :main_action, :ctrl_action, :alt_action, :shift_action
+
+    # Its last words, when it failed
+    def self.failure(status : Process::Status) : String | Nil
+      return if status.success?
+
+      code = status.exit_code? || status.exit_signal?
+      [code.to_s, File.read(OUTPUT_PATH).scrub.lines.reject(&.blank?).last?].compact.join(": ")
+    end
 
     def final_shell_command
       return jump if mode == "jump"

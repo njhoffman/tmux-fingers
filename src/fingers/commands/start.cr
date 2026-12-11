@@ -10,6 +10,20 @@ require "../pattern_set"
 require "../input_socket"
 require "../../tmux"
 
+lib LibTerminal
+  {% if flag?(:darwin) || flag?(:bsd) %}
+    TIOCGWINSZ = 0x40087468_u64
+  {% else %}
+    TIOCGWINSZ = 0x5413_u64
+  {% end %}
+
+  struct Winsize
+    ws_row, ws_col, ws_xpixel, ws_ypixel : UInt16
+  end
+
+  fun ioctl(fd : Int32, request : UInt64, ...) : Int32
+end
+
 module Fingers::Commands
   class PanePrinter < Fingers::Printer
     @pane_tty : String
@@ -27,9 +41,21 @@ module Fingers::Commands
     def flush
       @file.flush
     end
+
+    # Columns and rows of the pane
+    def size : Tuple(Int32, Int32) | Nil
+      winsize = LibTerminal::Winsize.new
+      return if LibTerminal.ioctl(@file.fd, LibTerminal::TIOCGWINSZ, pointerof(winsize)) != 0
+
+      {winsize.ws_col.to_i, winsize.ws_row.to_i}
+    end
   end
 
   class Start < Cling::Command
+    # How long an action is watched, to tell when it fails
+    ACTION_TIMEOUT = 10.seconds
+
+    @action : Process | Nil
     @saved : SavedState | Nil
     @fingers_window : Tmux::Window | Nil
     @last_pane_id : String | Nil
@@ -139,13 +165,59 @@ module Fingers::Commands
       ensure
         teardown
       end
+
+      watch_action
+    end
+
+    private def watch_action
+      return unless action = @action
+
+      done = Channel(Process::Status).new(1)
+      spawn { done.send(action.wait) }
+
+      select
+      when status = done.receive
+        if failure = ActionRunner.failure(status)
+          tmux.display_message(Tmux.escape_format("[tmux-fingers] the action failed: #{failure}"), 5000)
+        end
+      when timeout(ACTION_TIMEOUT)
+        # it goes on without us
+      end
+    end
+
+    # Leaves when the pane changes size, as the hints are then in the wrong
+    # places, and when nobody is left to type one
+    private def exit_when_gone
+      had_clients = false
+
+      spawn do
+        own_tmux = Tmux.new(Fingers.config.tmux_version.presence || "3.3a")
+
+        (1..).each do |tick|
+          sleep 200.milliseconds
+          break if state.exiting
+
+          size = pane_printer.size
+          gone = !size.nil? && size != {target_pane.pane_width, target_pane.pane_height}
+
+          if tick % 5 == 0
+            clients = !own_tmux.exec("list-clients -t '#{saved.session}' -F x").empty?
+            gone ||= had_clients && !clients
+            had_clients ||= clients
+          end
+
+          break InputSocket.new.send_message("quit") if gone
+        end
+      rescue e
+        Log.error { "Stopped watching the pane: #{e.message}" }
+      end
     end
 
     # A signal ends fingers mode the way the exit keys do.
     private def exit_on_signals
       [Signal::INT, Signal::TERM, Signal::HUP].each do |signal|
         signal.trap do
-          InputSocket.new.send_message("exit")
+          InputSocket.new.send_message("quit")
         rescue e
           Log.error { "Could not exit on signal: #{e.message}" }
         end
@@ -179,26 +251,35 @@ module Fingers::Commands
     end
 
     private def track_tmux_state
-      # One tmux call, as each adds milliseconds to the start. The prefixes are
-      # the global values, not \#{prefix}: they are restored globally, so a
-      # session's own prefix would become everybody's. The pane comes last, as
-      # tmux stops there when there is no last pane.
-      lines = tmux.exec(
-        "show -gqv prefix \\; show -gqv prefix2 \\; display-message -t '#{@pane_id}' -p '\#{start_time} \#{session_id} \#{#{PatternSet::OPTION}}' \\; show -qv key-table \\; display-message -t '{last}' -p '\#{pane_id}'"
-      ).lines
+      # One tmux call, as each adds milliseconds to the start. Each option comes
+      # after a line that names it, and is only there when the session has its
+      # own. The pane comes last, as tmux stops there when there is no last pane.
+      options = ["prefix", "prefix2", "key-table"]
+      commands = [["display-message", "-t", @pane_id, "-p", "\#{start_time} \#{session_id} \#{#{PatternSet::OPTION}}"]]
+      options.each do |option|
+        commands << ["display-message", "-t", @pane_id, "-p", option]
+        commands << ["show-options", "-qv", "-t", @pane_id, option]
+      end
+      commands << ["display-message", "-t", @pane_id, "-p", "pane"]
+      commands << ["display-message", "-t", "{last}", "-p", "\#{pane_id}"]
 
-      rest = lines.skip(3).reject(&.empty?)
-      @last_pane_id = rest.find(&.starts_with?("%"))
-      key_table = rest.find { |line| !line.starts_with?("%") }
+      first, *rest = tmux.exec_all(commands).lines
+      found = {} of String => String
+      name = ""
+      rest.each do |line|
+        next name = line if options.includes?(line) || line == "pane"
+        found[name] = line unless line.empty?
+      end
 
+      @last_pane_id = found["pane"]?
       # "fingers" is what a killed run left behind
-      key_table = nil if key_table == "fingers"
+      found.delete("key-table") if found["key-table"]? == "fingers"
 
-      start_time, session_id, off_patterns = "#{lines[2]?}  ".split(" ", 3)
+      start_time, session_id, off_patterns = "#{first}  ".split(" ", 3)
       @session_id = session_id
       @patterns = PatternSet.new(PatternSet.available(Fingers.config), off_patterns.strip)
 
-      @saved = SavedState.new(start_time, lines[0]?.try(&.presence), lines[1]?.try(&.presence), key_table)
+      @saved = SavedState.new(start_time, session_id, found["prefix"]?, found["prefix2"]?, found["key-table"]?)
     end
 
     # Fingers mode takes over the keys of everybody on the server, so there can
@@ -208,7 +289,7 @@ module Fingers::Commands
 
       if running.running?
         begin
-          input_socket.send_message("exit")
+          input_socket.send_message("quit")
           100.times do
             break unless running.running?
             sleep 10.milliseconds
@@ -278,7 +359,9 @@ module Fingers::Commands
       # rendering failed, there is nothing to pick from
       return if state.exiting
 
-      tmux.grab_keys "fingers"
+      tmux.grab_keys "fingers", saved.session
+
+      exit_when_gone
 
       input_socket.on_input do |input|
         view.process_input(input)
@@ -292,7 +375,7 @@ module Fingers::Commands
 
       match = hinter.lookup(state.input)
 
-      ActionRunner.new(
+      @action = ActionRunner.new(
         hint: state.input,
         modifier: state.modifier,
         match: state.result,
@@ -374,7 +457,7 @@ module Fingers::Commands
       @fingers_window ||= if Fingers.config.floating_pane
                             tmux.create_floating_pane("[fingers]", "cat", target_pane)
                           else
-                            tmux.create_window("[fingers]", "cat", 80, 24)
+                            tmux.create_window("[fingers]", "cat", saved.session)
                           end
     end
 
@@ -435,7 +518,7 @@ module Fingers::Commands
     end
 
     private def should_notify?
-      !state.result.empty? && Fingers.config.show_copied_notification
+      mode != "jump" && !state.result.empty? && Fingers.config.show_copied_notification
     end
   end
 end
