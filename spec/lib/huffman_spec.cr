@@ -23,4 +23,23 @@ describe Huffman do
     result = huffman.generate_hints(alphabet = alphabet_a, n = 50)
     result.should eq expected_50
   end
+
+  it "gives each of any number of matches a hint of its own" do
+    {2, 3, 9, 21}.each do |letters|
+      alphabet = ("a".."z").first(letters).to_a
+      {1, 2, 3, letters, letters + 1, 50, 173}.each do |n|
+        hints = Huffman.new.generate_hints(alphabet, n)
+
+        hints.size.should eq n
+        hints.uniq.size.should eq n
+        # one that starts another could be picked by mistake
+        hints.each { |hint| hints.count(&.starts_with?(hint)).should eq 1 }
+        hints.should eq hints.sort_by(&.size)
+      end
+    end
+  end
+
+  it "gives the same ones again" do
+    2.times.map { Huffman.new.generate_hints(["a", "b", "c"], 20) }.uniq.size.should eq 1
+  end
 end

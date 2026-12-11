@@ -6,6 +6,13 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.17.2] - 2026-12-11
+
+### Fixed
+
+- When there were many hints, a match shorter than the longest hint left got none, though shorter hints were free.
+- A hyperlink too short for the hint it shared could give that hint to another match as well.
+
 ## [2.17.1] - 2026-12-11
 
 ### Fixed

@@ -33,6 +33,11 @@ Categories: bug feature refactor docs test chore perf
 
 ## Completed
 
+### Tests (completed 2026-12-11)
+
+- [x] **Test what only the end-to-end checks touch, or nothing.** (p2) [test] (added 2026-12-11) (done 2026-12-11 11:51) The view, the actions,
+  the options and `load-config` have few unit specs or none.
+
 ### Reliability (completed 2026-12-11)
 
 - [x] **`start` outlives its tmux server.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 11:24) When tmux ended while the hints showed, the

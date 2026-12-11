@@ -253,13 +253,10 @@ module Fingers
       text = candidate.text
       offset = candidate.offset
       rel = offset ? offset[0] : 0
-      hint = hint_for_text(candidate.key)
+      hint = hint_for_text(candidate.key, candidate.size)
 
-      # hint is longer than highlighted text, put it back in hint stack
-      if hint.size > candidate.size
-        hints.push(hint)
-        return {text, 0}
-      end
+      # every hint left is longer than the highlighted text
+      return {text, 0} if hint.nil?
 
       build_target(candidate, hint, {line_index, candidate.start + rel})
 
@@ -299,26 +296,24 @@ module Fingers
       match["match"]? || match[0]
     end
 
-    def hint_for_text(text)
-      return pop_hint! unless reuse_hints
+    def hint_for_text(text, size) : String | Nil
+      return pop_hint!(size) unless reuse_hints
 
       target = target_by_text[text]?
 
       if target.nil?
-        return pop_hint!
+        return pop_hint!(size)
       end
 
-      target.hint
+      target.hint if target.hint.size <= size
     end
 
-    def pop_hint! : String
-      hint = hints.pop?
+    # The longest hint left that fits in size columns
+    def pop_hint!(size) : String | Nil
+      raise "Too many matches" if hints.empty?
 
-      if hint.nil?
-        raise "Too many matches"
-      end
-
-      hint
+      index = hints.rindex { |hint| hint.size <= size }
+      hints.delete_at(index) if index
     end
 
     def relative_capture_offset_for_match(match, captured_text)

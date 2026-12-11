@@ -1,3 +1,4 @@
+require "../../fakes"
 require "spec"
 require "../../spec_helper.cr"
 require "../../../src/fingers/hinter"
@@ -263,5 +264,78 @@ Changes not staged for commit:
     output.contents.should contain("[h]z[hl]2")
     output.contents.should contain("[h]y[own]b")
     output.contents.should contain("x\e[0m<red> v")
+  end
+
+  describe "drawing" do
+    draw = ->(line : String, patterns : Array(String), alphabet : Array(String), position : String, width : Int32) do
+      screen = FakeScreen.new
+      hinter = Fingers::Hinter.new(
+        input: [line], width: width, patterns: patterns, state: ::Fingers::State.new, alphabet: alphabet, output: screen,
+        formatter: ::Fingers::MatchFormatter.new(hint_style: "", highlight_style: "", backdrop_style: "", hint_position: position, reset_sequence: ""),
+        hint_position: position, reuse_hints: true, exclude: [] of String
+      )
+      hinter.run
+      {screen.text, hinter}
+    end
+
+    it "leaves every column where it was" do
+      {"left", "right", "before"}.each do |position|
+        {"ab 10", "日本10 x", "10\tx", "日\t10\tx", "a 10日本 20\tz", "\u{1f980} 10\t\u{1f980}\tx", "10"}.each do |line|
+          plain, _ = draw.call(line, [] of String, ["x", "y"], position, 80)
+          hinted, _ = draw.call(line, ["\\d\\d|日本"], ["x", "y"], position, 80)
+          Fingers::CharWidth.of(hinted).should eq Fingers::CharWidth.of(plain)
+        end
+      end
+    end
+
+    it "turns tabs into the columns they take" do
+      draw.call("a\tb\t日\tc", [] of String, ["x"], "left", 80)[0].should eq "a       b       日      c"
+      # at the end of the row it stops
+      draw.call("abcdefgh\tx", [] of String, ["x"], "left", 12)[0].should eq "abcdefgh   x"
+    end
+
+    it "gives no hint to what is shorter than it" do
+      text, hinter = draw.call("ab cd ef 1 gh", ["[a-z]{2}|\\d"], ["x", "y"], "left", 80)
+      text.should contain(" 1 ")
+      # of hints of 1, 2, 3, 4 and 4 letters, two fit
+      ["ab", "cd", "ef", "gh"].map { |match| hinter.hint_for(match).try(&.size) }.should eq [2, 1, nil, nil]
+    end
+
+    it "gives a hint in use to nothing else" do
+      link = ->(start : Int32, size : Int32) { Fingers::Hyperlinks::Link.new(start, size, "http://a/") }
+      screen = FakeScreen.new
+      hinter = Fingers::Hinter.new(
+        input: ["abcdef g 10000 20000 30000"], width: 80, patterns: ["\\d{5}"], state: ::Fingers::State.new, alphabet: ["x", "y"],
+        output: screen, reuse_hints: true, exclude: [] of String, hyperlinks: {0 => [link.call(0, 6), link.call(7, 1)]}
+      )
+      hinter.run
+
+      hints = ["http://a/", "10000", "20000", "30000"].map { |match| hinter.hint_for(match).not_nil! }
+      hints.uniq.size.should eq 4
+      # nor is it drawn where it does not fit
+      screen.text.should contain(" g ")
+    end
+
+    it "covers the start where there is no room before" do
+      draw.call("日10", ["\\d\\d"], ["x"], "before", 80)[0].should eq "日x0"
+      draw.call("a 10", ["\\d\\d"], ["x"], "before", 80)[0].should eq "ax10"
+    end
+
+    it "finds nothing in nothing" do
+      draw.call("", ["\\d"], ["x"], "left", 80)[0].should eq ""
+      draw.call("10", [""], ["x"], "left", 80)[0].should eq "10"
+    end
+
+    it "tells which patterns PCRE gives up on" do
+      _, hinter = draw.call("x" * 10, ["x{10}"], ["y"], "left", 80)
+      hinter.drop_failing_patterns.should be_empty
+
+      slow = Fingers::Hinter.new(
+        input: ["x" * 60], width: 80, patterns: ["(x+x+)+y", "\\d"], state: ::Fingers::State.new, alphabet: ["y"],
+        output: FakeScreen.new, exclude: [] of String
+      )
+      slow.drop_failing_patterns.should eq ["(x+x+)+y"]
+      slow.run
+    end
   end
 end

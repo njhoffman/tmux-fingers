@@ -36,4 +36,17 @@ describe Fingers::MatchList do
   it "finds nothing without patterns" do
     Fingers::MatchList.new(["1.2.3.4"], {} of String => String, 80).matches.should be_empty
   end
+
+  it "leaves out what is excluded" do
+    Fingers::MatchList.new(["42 and 43"], {"number" => "\\d+"}, 80, exclude: ["43$"]).matches.map(&.text).should eq ["42"]
+  end
+
+  it "keeps a tab in a match from ending the field" do
+    Fingers::MatchList.new(["a\tb"], {"all" => "a.b"}, 80).matches.first.to_s.should eq "0\t0\t3\t0\tall\ta b"
+  end
+
+  it "gives the captured part, and patterns of one's own back references" do
+    list = Fingers::MatchList.new(["x=10 'a b'"], {"value" => "x=(?<match>\\d+)", "quoted" => "(['\"]).*?\\1"}, 80)
+    list.matches.map { |match| {match.pattern, match.column, match.text} }.should eq [{"quoted", 5, "'a b'"}, {"value", 2, "10"}]
+  end
 end

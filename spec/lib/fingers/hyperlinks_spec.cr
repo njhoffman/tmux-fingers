@@ -34,4 +34,19 @@ describe Fingers::Hyperlinks do
 
     links.keys.should eq [0]
   end
+
+  it "leaves out URLs that cannot be one" do
+    Fingers::Hyperlinks.parse("\e]8;;not a url\e\\x\e]8;;\e\\ \e]8;;\e\\y")[1].should be_empty
+  end
+
+  it "joins the pieces of one link" do
+    _, links = Fingers::Hyperlinks.parse("\e]8;;http://a/\e\\ab\e[31mcd\e]8;;\e\\ef")
+    links[0].map { |link| {link.start, link.size, link.uri} }.should eq [{0, 4, "http://a/"}]
+  end
+
+  it "counts characters, not bytes" do
+    lines, links = Fingers::Hyperlinks.parse("日本\e]8;id=1;http://a/\a語\e]8;;\a")
+    lines.should eq ["日本語"]
+    links[0].first.start.should eq 2
+  end
 end
