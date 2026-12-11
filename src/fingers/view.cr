@@ -55,7 +55,7 @@ module Fingers
       failing = hinter.drop_failing_patterns
       raise e if failing.empty?
 
-      names = failing.map { |pattern| @patterns.all.key_for?(pattern) || pattern }
+      names = failing.map { |pattern| @patterns.all.key_for?(pattern) || Fingers.config.exclude.key_for?(pattern).try { |name| "exclude-#{name}" } || pattern }
       show_error("left out, too slow or complex for this text: #{names.join(", ")}")
       hinter.run
     end
@@ -88,8 +88,7 @@ module Fingers
       when "toggle-help"
         show_help
       when "patterns"
-        state.show_patterns = true
-        draw_patterns
+        state.show_patterns = draw_patterns
       when "backspace"
         take_back_letter
       when "toggle-multi-mode"
@@ -131,10 +130,8 @@ module Fingers
     end
 
     private def show_help
-      state.show_help = true
       help = Help.new(mode, @actions, tmux.other_fingers_keys(Process.executable_path || "tmux-fingers"))
-      output.print help.draw(original_pane.pane_width, original_pane.pane_height)
-      output.flush
+      state.show_help = show_box(help.draw(original_pane.pane_width, original_pane.pane_height))
     end
 
     private def process_pattern_key(command, args)
@@ -194,9 +191,20 @@ module Fingers
       state.selected_hints = state.multi_matches.compact_map { |match| hinter.hint_for(match) }
     end
 
-    private def draw_patterns(note = nil)
-      output.print pattern_menu.draw(original_pane.pane_width, original_pane.pane_height, note)
+    private def draw_patterns(note = nil) : Bool
+      show_box(pattern_menu.draw(original_pane.pane_width, original_pane.pane_height, note))
+    end
+
+    # Whether there is room for it: keys must not go to what nobody sees
+    private def show_box(box : String) : Bool
+      if box.empty?
+        tmux.display_message("[tmux-fingers] the pane is too small to show it", 2000)
+        return false
+      end
+
+      output.print box
       output.flush
+      true
     end
 
     private getter pattern_menu : PatternMenu do

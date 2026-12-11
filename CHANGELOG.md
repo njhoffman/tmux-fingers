@@ -6,6 +6,22 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.17.3] - 2026-12-11
+
+### Fixed
+
+- Letters typed quickly could arrive in the wrong order on tmux's development version of December 2026 and later.
+- fingers did not start in a directory with a quote in its name, and said nothing. Any start that fails now says why.
+- Over another mode, such as the tree or a command's output, the hints were for the text underneath. tmux tells what
+  the mode shows since 3.6; before that, a message says so.
+- A pattern too slow for the text emptied the list of `matches`, and an exclusion too slow closed fingers mode.
+- After an update, all options were at their defaults until tmux's configuration was loaded again.
+- Going to another window in fingers mode left the keyboard taken.
+- The help and the list of patterns took keys unseen in a pane too small for them.
+- With `automatic-rename`, the window got another name while the hints showed.
+- Commands crashed when `TMUX` was empty, and on a tmux that calls itself `master`.
+- The log starts anew at 1 MB, and only you can read what the last action printed.
+
 ## [2.17.2] - 2026-12-11
 
 ### Fixed

@@ -30,6 +30,7 @@ module Fingers
     @n_matches : Int32 | Nil
     @reuse_hints : Bool
     @hint_position : String
+    @excluded : Array(String)
     @exclude : Regex | Nil
 
     # "file:12:3", "file(12,3)" and Python's "file", line 12
@@ -53,7 +54,7 @@ module Fingers
       @colors : Array(Array(PaneColors::Run)) | Nil = nil,
       @styles = [] of Tuple(Regex, String),
     )
-      @exclude = exclude.empty? ? nil : Regex.new(PatternJoin.join(exclude))
+      @excluded = exclude.as(Array(String))
       @lines = input
       @width = width
       @target_by_hint = {} of String => Target
@@ -88,6 +89,7 @@ module Fingers
       @patterns = @patterns.reject(&.empty?)
       @candidates = nil
       @pattern = nil
+      @exclude = nil
       @n_matches = nil
       @capture_indices = nil
     end
@@ -130,15 +132,9 @@ module Fingers
     # Takes out the patterns that cannot cope with these lines (PCRE gives up on
     # some), and tells which
     def drop_failing_patterns : Array(String)
-      failing = patterns.reject do |pattern|
-        # with another, as alone PCRE knows sooner that some cannot match
-        regex = Regex.new(PatternJoin.join([pattern, "\\b\\B"]))
-        lines.each { |line| line.scan(regex) { } }
-        true
-      rescue Regex::Error
-        false
-      end
+      failing = PatternJoin.failing(patterns + @excluded, lines)
 
+      @excluded -= failing
       change(patterns - failing, @hyperlinks)
       failing
     end
@@ -213,9 +209,9 @@ module Fingers
     end
 
     private def without_excluded(candidates, line)
-      exclude = @exclude
-      return candidates if exclude.nil? || candidates.empty?
+      return candidates if @excluded.empty? || candidates.empty?
 
+      exclude = (@exclude ||= Regex.new(PatternJoin.join(@excluded)))
       excluded = [] of Tuple(Int32, Int32)
       line.scan(exclude) { |match| excluded << {match.begin(0), match.end(0)} }
       candidates.reject { |candidate| excluded.any? { |(start, finish)| start < candidate.finish && candidate.start < finish } }
@@ -287,6 +283,8 @@ module Fingers
       @styles.each do |regex, style|
         found = regex.match(line, candidate.start, options: Regex::MatchOptions::ANCHORED)
         return style if found && found.end == candidate.finish
+      rescue Regex::Error
+        # too slow for this text
       end
 
       nil

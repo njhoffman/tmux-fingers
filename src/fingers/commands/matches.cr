@@ -27,7 +27,17 @@ module Fingers::Commands
       patterns.fill("file") { FileNames.pattern(directory, captured) }
       links.clear unless patterns.hyperlinks?
 
-      MatchList.new(lines, patterns.active_by_name.reject { |_, pattern| pattern.empty? }, width.to_i, links).matches.each { |match| puts match }
+      found(MatchList.new(lines, patterns.active_by_name.reject { |_, pattern| pattern.empty? }, width.to_i, links)).each { |match| puts match }
+    end
+
+    private def found(list : MatchList) : Array(MatchList::Match)
+      list.matches
+    rescue e : Regex::Error
+      list, failing = list.without_failing
+      raise e if failing.empty?
+
+      STDERR.puts "left out, too slow or complex for this text: #{failing.join(", ")}"
+      list.matches
     end
 
     private def tmux(*args) : String

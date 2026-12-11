@@ -41,6 +41,6 @@ end
 def fake_pane(width = 40, height = 10, in_mode = false, path = Dir.tempdir) : Tmux::Pane
   Tmux::Pane.from_json({
     pane_id: "%7", window_id: "@3", pane_width: width, pane_height: height, pane_left: 0, pane_top: 0,
-    window_width: width, pane_current_path: path, pane_in_mode: in_mode, scroll_position: nil, window_zoomed_flag: false,
+    window_width: width, pane_current_path: path, pane_in_mode: in_mode, pane_mode: in_mode ? "copy-mode" : "", scroll_position: nil, window_zoomed_flag: false,
   }.to_json)
 end

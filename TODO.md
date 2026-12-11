@@ -13,33 +13,6 @@ Reviewed: 2026-12-11
 Priority: `(p1)` urgent, `(p2)` normal, `(p3)` low.
 Categories: bug feature refactor docs test chore perf
 
-## 1. Reliability
-
-- [ ] **Nothing happens in a directory with a quote in its name.** (p1) [bug] (added 2026-12-11) *Reproduced* with `a"b`:
-  `PANE_FORMAT` puts `pane_current_path` in JSON as it is, so parsing it fails. The `TODO` in `to_tmux_string` is this.
-- [ ] **A start that fails early says nothing.** (p2) [bug] (added 2026-12-11) *Reproduced* with the one above: what is raised
-  before the hints show only reaches the log. Show a message, as the later errors do.
-- [ ] **Over `view-mode` and the tree, the hints are for the text underneath.** (p2) [bug] (added 2026-12-11) *Reproduced* with a
-  `run-shell`'s output and `choose-tree`. `capture-pane -M` has the mode's screen since tmux 3.6; before that, say so.
-- [ ] **A slow pattern stops `matches`, so fzx's list is empty.** (p2) [bug] (added 2026-12-11) *Reproduced* with `(x+x+)+y`:
-  `match limit exceeded`. 2.15.0 made `start` go on without the pattern, not `MatchList`.
-- [ ] **A slow `@fingers-exclude-N` closes fingers mode.** (p2) [bug] (added 2026-12-11) *Reproduced*. `drop_failing_patterns`
-  does not try it. By reading, not reproduced: the regexes of `@fingers-highlight-style-NAME` have the same hole.
-- [ ] **After an update every option is at its default until a reload.** (p2) [bug] (added 2026-12-11) *Reproduced*: a
-  `config.json` without a newer option fails to load as a whole. Give the properties their defaults when reading it.
-- [ ] **Going to another window leaves the keyboard taken.** (p2) [bug] (added 2026-12-11) *Reproduced* with a script's
-  `select-window`: every key goes to hints nobody sees, until q. Leave, as on a detach.
-- [ ] **In a small pane the pattern menu works unseen.** (p3) [bug] (added 2026-12-11) *Reproduced* in 9 columns: nothing is
-  drawn, but a letter turns a pattern off. The help takes a key unseen too. Show a message instead.
-- [ ] **The window's name changes while hints show.** (p3) [bug] (added 2026-12-11) *Reproduced* with `automatic-rename`: `sleep`
-  becomes `tmux`. Turn it off for that window meanwhile, and put it back.
-- [ ] **A `TMUX` without commas crashes every command.** (p3) [bug] (added 2026-12-11) *Reproduced* with an empty one, even for
-  `version`: `Dirs::TMUX_PID` takes the second field.
-- [ ] **A development tmux may not be recognised.** (p3) [bug] (added 2026-12-11) By reading: `tmux master` has no number, and
-  `tmux_version_to_semver` raises. Take it as the newest.
-- [ ] **The log only grows.** (p3) [chore] (added 2026-12-11) Start anew above some size. `action-output` is also readable by
-  other users of the machine, and can hold what an action printed.
-
 ## 2. Options and patterns
 
 - [ ] **One's own pattern loses to a built-in one of that name.** (p2) [bug] (added 2026-12-11) *Reproduced*:
@@ -109,6 +82,35 @@ Categories: bug feature refactor docs test chore perf
   done in 2.16.0 and 2.17.0, or dropped.
 
 ## Completed
+
+### Reliability (completed 2026-12-11)
+
+- [x] **Keys typed quickly arrive out of order on the newest tmux.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced*: since its commit
+  `882528c64` (2026-12-09) a key's `run-shell` no longer makes the next key wait. Number the keys.
+- [x] **Nothing happens in a directory with a quote in its name.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced* with `a"b`:
+  `PANE_FORMAT` puts `pane_current_path` in JSON as it is, so parsing it fails. The `TODO` in `to_tmux_string` is this.
+- [x] **A start that fails early says nothing.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced* with the one above: what is raised
+  before the hints show only reaches the log. Show a message, as the later errors do.
+- [x] **Over `view-mode` and the tree, the hints are for the text underneath.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced* with a
+  `run-shell`'s output and `choose-tree`. `capture-pane -M` has the mode's screen since tmux 3.6; before that, say so.
+- [x] **A slow pattern stops `matches`, so fzx's list is empty.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced* with `(x+x+)+y`:
+  `match limit exceeded`. 2.15.0 made `start` go on without the pattern, not `MatchList`.
+- [x] **A slow `@fingers-exclude-N` closes fingers mode.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced*. `drop_failing_patterns`
+  does not try it. By reading, not reproduced: the regexes of `@fingers-highlight-style-NAME` have the same hole.
+- [x] **After an update every option is at its default until a reload.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced*: a
+  `config.json` without a newer option fails to load as a whole. Give the properties their defaults when reading it.
+- [x] **Going to another window leaves the keyboard taken.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced* with a script's
+  `select-window`: every key goes to hints nobody sees, until q. Leave, as on a detach.
+- [x] **In a small pane the pattern menu works unseen.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced* in 9 columns: nothing is
+  drawn, but a letter turns a pattern off. The help takes a key unseen too. Show a message instead.
+- [x] **The window's name changes while hints show.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced* with `automatic-rename`: `sleep`
+  becomes `tmux`. Turn it off for that window meanwhile, and put it back.
+- [x] **A `TMUX` without commas crashes every command.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:26) *Reproduced* with an empty one, even for
+  `version`: `Dirs::TMUX_PID` takes the second field.
+- [x] **A development tmux may not be recognised.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:26) By reading: `tmux master` has no number, and
+  `tmux_version_to_semver` raises. Take it as the newest.
+- [x] **The log only grows.** (p3) [chore] (added 2026-12-11) (done 2026-12-11 12:26) Start anew above some size. `action-output` is also readable by
+  other users of the machine, and can hold what an action printed.
 
 ### Tests (completed 2026-12-11)
 

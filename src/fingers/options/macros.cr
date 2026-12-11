@@ -14,7 +14,8 @@ macro define_fingers_macros
 
   macro define_fingers_config_struct_properties
     {% for option_name in option_names %}
-      property {{ option_name.underscore.id }} : Fingers::Options::{{ option_name.id }}::Type
+      # the default is for a config file from before there was the option
+      property {{ option_name.underscore.id }} : Fingers::Options::{{ option_name.id }}::Type = ::Fingers::Options::{{ option_name.id }}::DEFAULT
     {% end %}
   end
 

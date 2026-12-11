@@ -6,7 +6,7 @@ end
 
 module Fingers::Dirs
   # When running in specs use current PID, to avoid using existing cached data
-  TMUX_PID = running_in_specs? ? Process.pid : (ENV.fetch("TMUX", ",0000")).split(",")[1]
+  TMUX_PID = running_in_specs? ? Process.pid : (ENV.fetch("TMUX", "").split(",")[1]?.presence || "0000")
 
   # Specs keep out of the user's own state directory
   STATE_HOME = if running_in_specs?

@@ -226,7 +226,17 @@ class Fingers::Commands::LoadConfig < Cling::Command
   # Not in the background (-b): tmux then takes the next key when this one has been
   # handed over, so keys typed quickly cannot overtake each other.
   def fingers_mode_bind(key, command)
-    ["bind-key", "-Tfingers", key, "run-shell", "#{quoted_cli} send-input #{command}"]
+    send = ["run-shell", "#{quoted_cli} send-input #{command}"]
+    return ["bind-key", "-Tfingers", key] + send unless numbered_keys?
+
+    count = KeyOrder::OPTION
+    send[1] += " '\#{#{count}}'"
+    ["bind-key", "-Tfingers", key, "set-option", "-sF", count, "\#{e|+|:\#{#{count}},1}", ";"] + send
+  end
+
+  # tmux waits no more since 3.9: see KeyOrder
+  getter? numbered_keys : Bool do
+    !config.tmux_version.empty? && Tmux.tmux_version_to_semver(config.tmux_version) >= Tmux.tmux_version_to_semver("3.9")
   end
 
   def quoted_cli

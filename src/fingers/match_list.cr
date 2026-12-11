@@ -16,12 +16,23 @@ module Fingers
     end
 
     @regexes : Array(Tuple(String, Regex))
+    @patterns : Hash(String, String)
+    @excluded : Array(String)
 
     # lines: joined, as capture-pane -J prints them; patterns by name
     def initialize(@lines : Array(String), patterns : Hash(String, String), @width : Int32, @links = {} of Int32 => Array(Hyperlinks::Link), exclude = Fingers.config.exclude.values)
+      @patterns = patterns
+      @excluded = exclude.as(Array(String))
       @exclude = exclude.empty? ? /(?!)/ : Regex.new(PatternJoin.join(exclude))
       @regexes = patterns.map { |name, pattern| {name, Regex.new(pattern)} }
       @pattern = patterns.empty? ? /(?!)/ : Regex.new(PatternJoin.join(patterns.values))
+    end
+
+    # The list without the patterns that PCRE gives up on in these lines, and
+    # which those are
+    def without_failing : Tuple(MatchList, Array(String))
+      failing = PatternJoin.failing(@patterns.values + @excluded, @lines)
+      {MatchList.new(@lines, @patterns.reject { |_, pattern| failing.includes?(pattern) }, @width, @links, @excluded - failing), failing}
     end
 
     # The lowest in the pane first

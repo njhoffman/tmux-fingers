@@ -91,6 +91,25 @@ describe Tmux do
     tmux.other_fingers_keys("/x/tmux-fingers").should eq [{"Space", "~/bin/z.sh -a"}, {";", "copy-mode"}]
   end
 
+  it "reads a pane in a directory of any name" do
+    tmux = FakeTmux.new
+    tmux.answers[/display-message/] = %({"pane_id":"%1","window_id":"@1","pane_width":80,"pane_height":24,"pane_left":0,"pane_top":0,"window_width":80,"pane_in_mode":false,"pane_mode":"","scroll_position":null,"window_zoomed_flag":false}/a"b}\\c\n)
+    tmux.find_pane_by_id("%1").not_nil!.pane_current_path.should eq %(/a"b}\\c)
+  end
+
+  it "captures what other modes show, where tmux can" do
+    pane = fake_pane(in_mode: true)
+    pane.pane_mode = "tree-mode"
+    tmux = FakeTmux.new("3.6")
+    tmux.capture_pane(pane)
+    tmux.commands.last.should contain("capture-pane -M -J")
+    expect_raises(Exception, /3.6/) { FakeTmux.new("3.5a").capture_pane(pane) }
+  end
+
+  it "takes tmux's master for the newest" do
+    Tmux.tmux_version_to_semver("master").should be > Tmux.tmux_version_to_semver("3.9")
+  end
+
   it "does without a pane that is gone" do
     FakeTmux.new.find_pane_by_id("%99").should be_nil
   end

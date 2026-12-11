@@ -1,5 +1,6 @@
 require "socket"
 require "./dirs"
+require "./key_order"
 
 module Fingers
   class InputSocket
@@ -16,12 +17,35 @@ module Fingers
     end
 
     def on_input(&)
+      messages = Channel(String | Exception).new(100)
+      spawn { receive(messages) }
+      order = KeyOrder.new
+
+      loop do
+        message = order.waiting? ? next_message(messages, KeyOrder::PATIENCE) : messages.receive
+        raise message if message.is_a?(Exception)
+
+        (message ? order.add(message) : order.give_up).each { |input| yield input }
+      end
+    end
+
+    private def receive(messages)
       loop do
         socket = server.accept
         message = socket.gets
         socket.close
+        messages.send(message || "")
+      end
+    rescue e
+      messages.send(e)
+    end
 
-        yield (message || "")
+    private def next_message(messages, patience)
+      select
+      when message = messages.receive
+        message
+      when timeout(patience)
+        nil
       end
     end
 

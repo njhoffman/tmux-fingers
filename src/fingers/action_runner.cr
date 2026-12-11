@@ -37,6 +37,8 @@ module Fingers
 
       # a file, as an action can outlive the process that would read a pipe
       log = File.open(OUTPUT_PATH, "w")
+      # it may print what is nobody else's business
+      log.chmod(0o600)
 
       cmd = Process.new(
         cmd_path,

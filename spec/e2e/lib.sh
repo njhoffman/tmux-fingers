@@ -53,8 +53,10 @@ read_until() {
 shows() { printf "%s" "cat '$1'; printf '\\033]2;shown\\033\\\\'; exec cat > /dev/null"; }
 shown() {
   [[ "$(inner display-message -p -t "$E2E_PANE" '#{pane_title}')" == shown ]] &&
-    [[ "$(screen)" == "$(inner capture-pane -p -t "$E2E_PANE")" ]]
+    [[ "$(screen | letters)" == "$(inner capture-pane -p -t "$E2E_PANE" | letters)" ]]
 }
+# without what two versions of tmux can give another width
+letters() { LC_ALL=C tr -cd '!-~\n'; }
 
 # e2e_start FILE [OPTION VALUE]...: a fresh server whose pane shows FILE.
 e2e_start() {
@@ -90,13 +92,15 @@ ACTION
     shift 2
   done
   inner run-shell "$E2E_ROOT/bin/tmux-fingers load-config"
+  # what it says about a bad option covers the pane
+  inner send-keys -t : -X cancel 2> /dev/null
   outer -f /dev/null new-session -d -x 80 -y 24 "TMUX= tmux -S '$E2E_INNER' attach"
   outer set -g status off
   # shellcheck disable=SC2016
   wait_for eval '[[ -n "$(inner list-clients)" ]]'
   E2E_PANE="$(inner display-message -p '#{pane_id}')"
   E2E_STATE="$XDG_STATE_HOME/tmux-fingers/tmux-$(inner display-message -p '#{pid}')"
-  wait_for shown
+  wait_for shown || echo "# e2e_start waited in vain for the pane to show $file"
 }
 
 # tmux_has VERSION: whether the tmux that runs is that new

@@ -20,6 +20,9 @@ module Fingers
     property key_table : String | Nil
     property target_pane : String | Nil
     property fingers_pane : String | Nil
+    # the window that keeps its name meanwhile, and its own automatic-rename
+    property renamed_window : String | Nil
+    property automatic_rename : String | Nil
 
     def initialize(@server_start, @session, prefix, prefix2, @key_table)
       @prefix = SavedState.key(prefix)
@@ -64,10 +67,24 @@ module Fingers
       return unless fingers_pane
 
       kill = ["kill-pane", "-t", fingers_pane]
-      return tmux.exec_all([kill]) unless target_pane = @target_pane
+      rename = restore_rename
+      return tmux.exec_all(rename + [kill], otherwise: rename.empty? ? nil : kill) unless target_pane = @target_pane
 
       # the target may be gone: the pane still has to go
-      tmux.exec_all([["swap-pane", "-d", "-s", fingers_pane, "-t", target_pane] + tmux.zoom_flag, kill], otherwise: kill)
+      tmux.exec_all(rename + [["swap-pane", "-d", "-s", fingers_pane, "-t", target_pane] + tmux.zoom_flag, kill], otherwise: kill)
+    end
+
+    # The pane that shows the hints would give its window another name
+    def keep_name : Array(Array(String))
+      window = renamed_window
+      window ? [["set-option", "-w", "-t", window, "automatic-rename", "off"]] : [] of Array(String)
+    end
+
+    private def restore_rename : Array(Array(String))
+      return [] of Array(String) unless window = renamed_window
+
+      own = automatic_rename
+      [own ? ["set-option", "-w", "-t", window, "automatic-rename", own] : ["set-option", "-wu", "-t", window, "automatic-rename"]]
     end
 
     def restore_keys(tmux : Tmux)

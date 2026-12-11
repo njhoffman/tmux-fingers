@@ -1,5 +1,6 @@
 require "json"
 require "semantic_version"
+require "./fingers/key_order"
 require "./tmux_style_printer"
 
 def to_tmux_string(value)
@@ -69,10 +70,25 @@ class Tmux
     property pane_left : Int32
     property pane_top : Int32
     property window_width : Int32
-    property pane_current_path : String
+    property pane_current_path : String = ""
     property pane_in_mode : Bool
+    property pane_mode : String = ""
     property scroll_position : Int32 | Nil
     property window_zoomed_flag : Bool
+
+    # What PANE_FORMAT prints: the directory, which can hold quotes, comes after
+    # the JSON
+    def self.parse(line : String) : Pane
+      json, brace, path = line.partition('}')
+      pane = from_json(json + brace)
+      pane.pane_current_path = path
+      pane
+    end
+
+    # What is on the screen is not the pane's text, nor that of copy mode
+    def other_mode? : Bool
+      pane_in_mode && !pane_mode.empty? && pane_mode != "copy-mode"
+    end
   end
 
   struct Window
@@ -94,11 +110,11 @@ class Tmux
     pane_left:         Int32,
     pane_top:          Int32,
     window_width:      Int32,
-    pane_current_path: String,
     pane_in_mode:      Bool,
+    pane_mode:         String,
     scroll_position: Int32 | Nil,
     window_zoomed_flag: Bool,
-  })
+  }) + "\#{pane_current_path}"
 
   WINDOW_FORMAT = build_tmux_format({
     window_id:     String,
@@ -117,6 +133,9 @@ class Tmux
 
   def self.tmux_version_to_semver(version_string)
     match = version_string.match(/(?<major>[1-9]+[0-9]*)\.(?<minor>[0-9]+)(?<patch_letter>[a-z]+)?/)
+
+    # built from its repository
+    return SemanticVersion.new(999, 0, 0) if version_string == "master"
 
     raise "Invalid tmux version #{version_string}" unless match
 
@@ -152,7 +171,7 @@ class Tmux
     end
 
     exec(Process.quote(args)).chomp.split("\n").map do |pane|
-      Pane.from_json(pane)
+      Pane.parse(pane)
     end
   end
 
@@ -161,11 +180,17 @@ class Tmux
 
     return nil if output.empty?
 
-    Pane.from_json(output)
+    Pane.parse(output)
   end
 
   def capture_pane(pane : Pane, join = true, escapes = false)
     flags = "#{join ? "-J" : ""} #{escapes ? "-e" : ""}"
+
+    if pane.other_mode?
+      raise "tmux only tells what this mode shows since 3.6" if @version < Tmux.tmux_version_to_semver("3.6")
+
+      return exec("capture-pane -M #{flags} -p -t '#{pane.pane_id}'").chomp
+    end
 
     if pane.pane_in_mode && !pane.scroll_position.nil?
       scroll_position = pane.scroll_position.not_nil!
@@ -196,21 +221,22 @@ class Tmux
     Window.from_json(output)
   end
 
-  def place_floating_pane(id, pane : Pane)
-    exec_all([
+  def place_floating_pane(id, pane : Pane, before = [] of Array(String))
+    exec_all(before + [
       ["move-pane", "-X", pane.pane_left.to_s, "-Y", pane.pane_top.to_s, "-t", id],
       ["select-pane", "-t", id] + zoom_flag,
     ])
   end
 
-  def swap_panes(src_id, dst_id)
+  # before: commands to run first
+  def swap_panes(src_id, dst_id, before = [] of Array(String))
     args = ["swap-pane", "-d", "-s", src_id, "-t", dst_id]
 
     if @version >= Tmux.tmux_version_to_semver("3.1")
       args << "-Z"
     end
 
-    exec(args.join(" "))
+    exec_all(before + [args])
   end
 
   def kill_pane(id)
@@ -247,6 +273,7 @@ class Tmux
   # Takes over the keyboard
   def grab_keys(table, session)
     exec_all([
+      ["set-option", "-s", Fingers::KeyOrder::OPTION, "0"],
       ["set-option", "-t", session, "prefix", "None"],
       ["set-option", "-t", session, "prefix2", "None"],
       ["set-option", "-t", session, "key-table", table],

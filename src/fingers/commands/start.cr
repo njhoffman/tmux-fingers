@@ -121,6 +121,14 @@ module Fingers::Commands
     end
 
     def run(arguments, options) : Nil
+      start(arguments, options)
+    rescue e
+      # nobody reads the log when nothing happens
+      Log.fatal(exception: e) { "Could not start" }
+      tmux.display_message(Tmux.escape_format("[tmux-fingers] #{e.message || e.class.name}"), 5000)
+    end
+
+    private def start(arguments, options)
       replace_running
 
       @mode = options.get("mode").as_s
@@ -202,8 +210,10 @@ module Fingers::Commands
           # none when the pane is gone, with all of tmux maybe
           gone = size != {target_pane.pane_width, target_pane.pane_height}
 
-          if tick % 5 == 0
-            clients = !own_tmux.exec("list-clients -t '#{saved.session}' -F x").empty?
+          if tick % 5 == 1
+            # somebody looks at the window
+            attached, window = own_tmux.exec("display-message -p -t '#{saved.session}:' '\#{session_attached} \#{window_id}'").chomp.partition(" ").values_at(0, 2)
+            clients = attached != "0" && window == target_pane.window_id
             gone ||= had_clients && !clients
             had_clients ||= clients
           end
@@ -271,6 +281,8 @@ module Fingers::Commands
         commands << ["display-message", "-t", @pane_id, "-p", option]
         commands << ["show-options", "-qv", "-t", @pane_id, option]
       end
+      commands << ["display-message", "-t", @pane_id, "-p", "automatic-rename \#{window_id}"]
+      commands << ["show-options", "-wqv", "-t", @pane_id, "automatic-rename"]
       commands << ["display-message", "-t", @pane_id, "-p", "pane"]
       commands << ["display-message", "-t", "{last}", "-p", "\#{pane_id}"]
 
@@ -278,7 +290,7 @@ module Fingers::Commands
       found = {} of String => String
       name = ""
       rest.each do |line|
-        next name = line if options.includes?(line) || line == "pane"
+        next name = line if options.includes?(line) || line == "pane" || line.starts_with?("automatic-rename ")
         found[name] = line unless line.empty?
       end
 
@@ -291,6 +303,13 @@ module Fingers::Commands
       @patterns = PatternSet.new(PatternSet.available(Fingers.config), off_patterns.strip)
 
       @saved = SavedState.new(start_time, session_id, found["prefix"]?, found["prefix2"]?, found["key-table"]?)
+
+      # a window that was named by hand has it off
+      rename = rest.find(&.starts_with?("automatic-rename ")) || ""
+      unless rename.empty? || found[rename]? == "off"
+        saved.renamed_window = rename.split(" ")[1]
+        saved.automatic_rename = found[rename]?
+      end
     end
 
     # Fingers mode takes over the keys of everybody on the server, so there can
@@ -356,14 +375,14 @@ module Fingers::Commands
       saved.fingers_pane = fingers_window.pane_id
       saved.save
       view.render
-      tmux.place_floating_pane(fingers_window.pane_id, target_pane)
+      tmux.place_floating_pane(fingers_window.pane_id, target_pane, before: saved.keep_name)
     end
 
     private def swap_in_fingers_pane
       saved.fingers_pane = fingers_window.pane_id
       saved.target_pane = target_pane.pane_id
       saved.save
-      tmux.swap_panes(fingers_window.pane_id, target_pane.pane_id)
+      tmux.swap_panes(fingers_window.pane_id, target_pane.pane_id, before: saved.keep_name)
     end
 
     private def handle_input

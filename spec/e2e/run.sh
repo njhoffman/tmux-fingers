@@ -548,5 +548,91 @@ check_eq "emoji and tabs after wide characters stay in place" "$before" masked
 check "a hint over a wide character takes its place" has "^[a-z] 本x   end"
 press Escape
 
+
+# Odd places
+mkdir -p "$E2E_TMP/a\"b"
+e2e_start "$few"
+inner respawn-pane -k -t "$E2E_PANE" -c "$E2E_TMP/a\"b" "$(shows "$few")"
+wait_for shown
+enter_fingers --patterns ip
+check "a directory can have a quote in its name" has '^and [a-z]0\.11'
+press q
+wait_for restored
+inner run-shell -b "$E2E_ROOT/bin/tmux-fingers start %99"
+check "a start that fails says so" has '\[tmux-fingers\]'
+
+e2e_start "$few"
+inner run-shell -t "$E2E_PANE" 'echo 172.16.0.9 in view mode'
+wait_for has 172.16.0.9
+if tmux_has 3.6; then
+  enter_fingers --patterns ip
+  check "what another mode shows is hinted" has '^[a-z]72\.16\.0\.9'
+else
+  inner run-shell -b "$E2E_ROOT/bin/tmux-fingers start $E2E_PANE"
+  check "another mode that tmux does not tell of is named" has 'since 3.6'
+  check "and fingers mode is left" restored
+fi
+
+# The window
+e2e_start "$few"
+inner new-window -d -n other cat
+enter_fingers
+sleep 1
+inner select-window -t other
+check "going to another window leaves fingers mode" restored
+
+e2e_start "$few"
+inner set -g automatic-rename on
+inner respawn-pane -k -t "$E2E_PANE" "cat '$few'; printf '\033]2;shown\033\\\\'; exec sleep 500"
+check_eq "a window is named after its program" sleep pane_format '#{window_name}'
+enter_fingers
+sleep 1.2
+check_eq "and keeps that name" sleep inner display-message -p '#{window_name}'
+press q
+wait_for restored
+check_eq "which is automatic again after" "" inner show -wqv -t "$E2E_PANE" automatic-rename
+
+e2e_start "$few"
+inner rename-window mine
+enter_fingers
+press q
+wait_for restored
+check_eq "a name given by hand stays so" off inner show -wqv -t "$E2E_PANE" automatic-rename
+
+e2e_start "$few"
+inner split-window -h -l 70 cat
+inner select-pane -t "$E2E_PANE"
+enter_fingers --patterns ip
+press ','
+check "a pane too small for the patterns says so" has 'too small'
+press '?'
+sleep 0.3
+check "and shows nothing that keeps it open" in_fingers
+press q
+check "so one q leaves" restored
+
+# Slow patterns
+printf '%060d 10.1.1.1\n' 0 | tr 0 x | sed 's/1x\.1\.1\.1/10.1.1.1/; s/ 1x/ 10/' > "$E2E_TMP/slow.txt"
+e2e_start "$E2E_TMP/slow.txt" @fingers-exclude-slow '(x+x+)+y|\b\B'
+enter_fingers --patterns ip
+check "an exclusion that is too slow is named" has 'exclude-slow'
+check "and left out" in_fingers
+e2e_start "$E2E_TMP/slow.txt" @fingers-pattern-slow '(x+x+)+y|\b\B'
+inner run-shell "$E2E_ROOT/bin/tmux-fingers matches $E2E_PANE > $E2E_TMP/matches 2> /dev/null"
+check "matches leaves out a pattern that is too slow" grep -q '10.1.1.1$' "$E2E_TMP/matches"
+
+# After an update
+e2e_start "$few" @fingers-hint-position right
+python3 - "$E2E_STATE/config.json" << 'PYTHON'
+import json, sys
+config = json.load(open(sys.argv[1]))
+del config["multi_separator"]
+json.dump(config, open(sys.argv[1], "w"))
+PYTHON
+enter_fingers --patterns ip
+check "a config without a new option keeps the others" has '^and 10\.11\.12\.1[a-z]'
+
+check "TMUX can be anything" env TMUX=x "$E2E_ROOT/bin/tmux-fingers" version
+
 echo "1..$E2E_CHECKS"
 ((E2E_FAILURES == 0)) || { echo "$E2E_FAILURES failed"; [[ -s "$E2E_TMP/log" ]] && cat "$E2E_TMP/log"; exit 1; }
