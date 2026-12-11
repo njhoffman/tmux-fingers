@@ -1,5 +1,6 @@
 require "cling"
 require "./base"
+require "../file_names"
 require "../hinter"
 require "../hyperlinks"
 require "../view"
@@ -381,6 +382,7 @@ module Fingers::Commands
         match: state.result,
         original_pane: active_pane,
         offset: match ? screen_offset(match.offset) : nil,
+        place: match ? match.place : [] of String,
         line: match ? pane_contents[match.offset[0]] : nil,
         mode: mode,
         main_action: @main_action,
@@ -474,6 +476,8 @@ module Fingers::Commands
     end
 
     private getter hinter : Hinter do
+      @patterns.fill("file") { FileNames.pattern(target_pane.pane_current_path, pane_contents.join('\n')) }
+
       Fingers::Hinter.new(
         input: pane_contents,
         patterns: @patterns.active,

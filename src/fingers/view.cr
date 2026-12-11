@@ -94,6 +94,8 @@ module Fingers
         take_back_letter
       when "toggle-multi-mode"
         process_multimode
+      when "enter"
+        finish_multimode("") if state.multi_mode
       when "fzf"
         # soon
       end
@@ -211,9 +213,13 @@ module Fingers
       current_state = state.multi_mode
 
       if prev_state == true && current_state == false
-        state.result = state.multi_matches.join(' ')
-        request_exit!
+        finish_multimode(" ")
       end
+    end
+
+    private def finish_multimode(separator)
+      state.result = state.multi_matches.join(separator)
+      request_exit!
     end
 
     private getter :output, :hinter, :original_pane, :state, :tmux, :mode

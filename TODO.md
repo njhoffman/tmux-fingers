@@ -12,28 +12,6 @@ Reviewed: 2026-12-11
 Priority: `(p1)` urgent, `(p2)` normal, `(p3)` low.
 Categories: bug feature refactor docs test chore perf
 
-## 2. What gets hinted
-
-- [ ] **URLs keep the characters around them.** (p2) [bug] (added 2026-12-11) *Reproduced*: `<https://a.b/c>` keeps `>`
-  and a URL in backticks keeps one, while `/wiki/A_(b)` loses `(b)`. Balance the brackets, as tmux-thumbs' PR 176 and
-  svart's fork do.
-- [ ] **Paths stop at `+`, `[`, `%`, `#` and `,`.** (p2) [bug] (added 2026-12-11) *Reproduced*: `/usr/include/c++/13/new`
-  gives two matches, `app/[id]/page.tsx` gives `/page.tsx`. tmux-thumbs allows brackets.
-- [ ] **Hex patterns match inside words.** (p2) [bug] (added 2026-12-11) *Reproduced*: `sha` hints `feedbac` in
-  "feedback" and `defaced`. Ask for word boundaries and a digit.
-- [ ] **More built-in patterns.** (p2) [feature] (added 2026-12-11) Missing: IPv6, email, hex colors, `s3://` and
-  `postgres://` URLs, capital-letter UUIDs, `renamed:` in git status. tmux-thumbs has IPv6, colors, markdown URLs and
-  docker digests. Each can be turned off with `,`.
-- [ ] **File names without a directory.** (p2) [feature] (added 2026-12-11) `README.md` gets no hint. Check names against
-  the pane's directory, so that only real files do; hellohake's tmux-thumbs fork goes by the look of them.
-- [ ] **`file:line` as one match.** (p2) [feature] (added 2026-12-11) `src/a.cr:12:3` copies only the path. With the line
-  kept, `fingers-open.sh` could open the editor there; upstream's `vim-like-actions` branch has the idea.
-- [ ] **Patterns to leave out.** (p3) [feature] (added 2026-12-11) An `@fingers-exclude-*` for text never to hint, such as
-  the prompt or clock times (flexphere's tmux-thumbs fork).
-- [ ] **Join paths and URLs that a program wrapped itself.** (p3) [feature] (added 2026-12-11) `-J` only joins what tmux
-  wrapped; Claude Code breaks lines with an indent. Simplest is xuyangy 653e5873: in multi mode Enter joins the picks
-  with no space. Guessing at it (markx b469ea02, hellohake's tmux-thumbs fork) joins lines that don't belong together.
-
 ## 3. How it looks and what it does
 
 - [ ] **Keep the pane's colors behind the hints.** (p2) [feature] (added 2026-12-11) Everything is drawn in one backdrop
@@ -57,8 +35,8 @@ Categories: bug feature refactor docs test chore perf
 
 ## 4. Speed, tests and docs
 
-- [ ] **Long lines of dashes are slow.** (p3) [perf] (added 2026-12-11) 8,000 characters without a match take 58 ms, 12,000
-  with one nothing; `kubernetes-pod` is the likely cause.
+- [x] **Long lines of dashes are slow.** (p3) [perf] (added 2026-12-11) (done 2026-12-11 11:01) 8,000 characters without a match take 58 ms, 12,000
+  with one nothing. It was `path` and `kubernetes-pod`.
 - [ ] **CI misses the benchmark's tests and has a dead job.** (p3) [chore] (added 2026-12-11) `dev/bench/bench_test.py` is
   not run; `benchmark` still compares with upstream's `develop`.
 - [ ] **test-progress sees no single tests.** (p3) [test] (added 2026-12-11) `just test` gives no results per test, so a
@@ -67,6 +45,28 @@ Categories: bug feature refactor docs test chore perf
   source describes it.
 
 ## Completed
+
+### What gets hinted (completed 2026-12-11)
+
+- [x] **URLs keep the characters around them.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 11:01) *Reproduced*: `<https://a.b/c>` keeps `>`
+  and a URL in backticks keeps one, while `/wiki/A_(b)` loses `(b)`. Balance the brackets, as tmux-thumbs' PR 176 and
+  svart's fork do.
+- [x] **Paths stop at `+`, `[` and `%`.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 11:01) *Reproduced*: `/usr/include/c++/13/new`
+  gives two matches, `app/[id]/page.tsx` gives `/page.tsx`. tmux-thumbs allows brackets.
+- [x] **Hex patterns match inside words.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 11:01) *Reproduced*: `sha` hints `feedbac` in
+  "feedback" and `defaced`. Ask for word boundaries and a digit.
+- [x] **More built-in patterns.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 11:01) Missing: IPv6, email, hex colors, `s3://` and
+  `postgres://` URLs, capital-letter UUIDs, `renamed:` in git status. tmux-thumbs has IPv6, colors, markdown URLs and
+  docker digests. Each can be turned off with `,`.
+- [x] **File names without a directory.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 11:01) `README.md` gets no hint. Check names against
+  the pane's directory, so that only real files do; hellohake's tmux-thumbs fork goes by the look of them.
+- [x] **`file:line` as one match.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 11:01) `src/a.cr:12:3` copies only the path. With the line
+  kept, `fingers-open.sh` could open the editor there; upstream's `vim-like-actions` branch has the idea.
+- [x] **Patterns to leave out.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 11:01) An `@fingers-exclude-*` for text never to hint, such as
+  the prompt or clock times (flexphere's tmux-thumbs fork).
+- [x] **Join paths and URLs that a program wrapped itself.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 11:01) `-J` only joins what tmux
+  wrapped; Claude Code breaks lines with an indent. Simplest is xuyangy 653e5873: in multi mode Enter joins the picks
+  with no space. Guessing at it (markx b469ea02, hellohake's tmux-thumbs fork) joins lines that don't belong together.
 
 ### Reliability (completed 2026-12-11)
 

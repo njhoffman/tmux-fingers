@@ -2,6 +2,7 @@ require "cling"
 require "./base"
 require "../config"
 require "../copy_mode"
+require "../file_names"
 require "../hyperlinks"
 require "../match_list"
 require "../pattern_set"
@@ -18,11 +19,12 @@ module Fingers::Commands
     def run(arguments, options) : Nil
       pane_id = arguments.get("pane_id").as_s
 
-      width, off_patterns = "#{tmux("display-message", "-p", "-t", pane_id, "\#{pane_width} \#{#{PatternSet::OPTION}}").chomp} ".split(" ", 2)
+      width, off_patterns, directory = tmux("display-message", "-p", "-t", pane_id, "\#{pane_width}|\#{#{PatternSet::OPTION}}|\#{pane_current_path}").chomp.split("|", 3)
       # every row ends in a newline, the empty ones at the bottom too
       captured = tmux("capture-pane", "-J", Fingers.config.hyperlinks ? "-ep" : "-p", "-S", "-", "-t", pane_id).rchop("\n")
       lines, links = Hyperlinks.parse(captured)
       patterns = PatternSet.new(PatternSet.available(Fingers.config), off_patterns.strip)
+      patterns.fill("file") { FileNames.pattern(directory, captured) }
       links.clear unless patterns.hyperlinks?
 
       MatchList.new(lines, patterns.active_by_name.reject { |_, pattern| pattern.empty? }, width.to_i, links).matches.each { |match| puts match }

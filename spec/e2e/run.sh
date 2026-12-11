@@ -286,6 +286,27 @@ press Tab "$first" "$second" "$first" Tab
 wait_for ran
 check_eq "picking a match again takes it back" 10.2.2.2 cat "$E2E_TMP/action-stdin"
 
+enter_fingers --patterns ip
+press Tab "$first" "$second" Enter
+wait_for restored
+check_eq "Enter joins the picks" 10.1.1.110.2.2.2 cat "$E2E_TMP/action-stdin"
+
+# Files in the pane's directory, their lines, and text to leave out
+mkdir -p "$E2E_TMP/files"
+touch "$E2E_TMP/files/notes.txt"
+printf 'in notes.txt:12 and other.txt\nvm 10.11.12.13\n' > "$E2E_TMP/names.txt"
+printf '#!/bin/sh\necho "$(cat) $MATCH_LINE" > "%s"\n' "$E2E_TMP/place" > "$E2E_TMP/place-action"
+chmod +x "$E2E_TMP/place-action"
+e2e_start "$E2E_TMP/names.txt" @fingers-main-action "$E2E_TMP/place-action" @fingers-exclude-vm 'vm \S+'
+inner select-pane -t "$E2E_PANE" -T ""
+inner respawn-pane -k -t "$E2E_PANE" -c "$E2E_TMP/files" "$(shows "$E2E_TMP/names.txt")"
+wait_for shown
+enter_fingers
+check "a file of the pane's directory is hinted" has "^in [a-z]otes.txt:12 and other.txt"
+check "excluded text is not" has "^vm 10.11"
+press "$(at 's/^in \([a-z]\)otes.*/\1/p')"
+check_eq "the action gets the line" "notes.txt 12" cat "$E2E_TMP/place"
+
 # A pattern PCRE gives up on
 { printf 'x%.0s' {1..60}; printf '\n10.11.12.13\n'; } > "$E2E_TMP/hard.txt"
 e2e_start "$E2E_TMP/hard.txt" @fingers-pattern-hard '(x+x+)+y'

@@ -35,6 +35,7 @@ While in **[fingers]** mode, you can use the following shortcuts:
 * <kbd>SHIFT</kbd> + <kbd>a</kbd>-<kbd>z</kbd>: copies selected match to the clipboard and triggers [@fingers-shift-action](#fingers-shift-action). By default it triggers `:paste:` action, which automatically pastes selected matches.
 * <kbd>ALT</kbd> + <kbd>a</kbd>-<kbd>z</kbd>: copies selected match to the clipboard and triggers [@fingers-alt-action](#fingers-alt-action). There is no default, configurable by the user.
 * <kbd>TAB</kbd>: toggle multi mode. First press enters multi mode, which allows to select multiple matches. Second press will exit with the selected matches copied to the clipboard.
+* <kbd>ENTER</kbd>: in multi mode, finishes with the matches joined without spaces, to put together a path that a program broke over two lines.
 * <kbd>BACKSPACE</kbd>: take back a letter of a hint
 * <kbd>,</kbd>: turn patterns on and off, for this tmux session or (<kbd>ENTER</kbd>) for all of them
 * <kbd>?</kbd>: list these keys
@@ -85,6 +86,7 @@ NOTE: for changes to take effect, you'll need to source again your `.tmux.conf` 
 * [@fingers-key](#fingers-key)
 * [@fingers-jump-key](#fingers-jump-key)
 * [@fingers-pattern-N](#fingers-pattern-n)
+* [@fingers-exclude-N](#fingers-exclude-n)
 * [@fingers-main-action](#fingers-main-action)
 * [@fingers-ctrl-action](#fingers-ctrl-action)
 * [@fingers-alt-action](#fingers-alt-action)
@@ -156,6 +158,14 @@ Patterns use [PCRE pattern syntax](https://www.pcre.org/original/doc/html/pcrepa
 
 If the introduced regex contains an error, an error will be shown when invoking the plugin.
 
+## @fingers-exclude-N
+
+Patterns of text that is never hinted, such as the prompt:
+
+```tmux
+set -g @fingers-exclude-prompt '^\S+@\S+ \$'
+```
+
 ## @fingers-main-action
 
 `default: :copy:`
@@ -172,6 +182,7 @@ This command will also receive the following:
   * `MODIFIER`: environment variable set to `ctrl`, `alt`, or `shift` specififying which modifier was used when selecting the match.
   * `HINT`: environment variable the selected letter hint itself ( ex: `q`, `as`, etc... ).
   * `PANE_ID`: environment variable with the id of the pane the match is in ( ex: `%3` ).
+  * `MATCH_LINE` and `MATCH_COLUMN`: environment variables with the line and column that follow the match, as in `file.c:12:3`, if any do.
   * `stdin`: the match.
 
 You can also use the following special values:
@@ -287,9 +298,12 @@ A list of comma separated pattern names. Built-in patterns are the following:
 | ----------------- | --------------------------------------------------------- | ---------------------------------------------- |
 | ip                | ipv4 addresses                                            | `192.168.0.1`                                  |
 | uuid              | uuid identifier                                           | `f1b43afb-773c-4da2-9ae5-fef1aa6945ce`         |
+| mac               | mac addresses                                             | `00:1a:2b:3c:4d:5e`                            |
+| ipv6              | ipv6 addresses                                            | `fe80::1`                                      |
+| color             | hex colors                                                | `#fa8072`                                      |
 | sha               | sha identifier                                            | `c8b911e2c7e9a6cc57143eaa12cad57c1f0d69df`     |
 | digit             | four or more digits                                       | `1337`                                         |
-| url               | urls (supported protocols: http/https/git/ssh/file)       | `https://asdf.com`                             |
+| url               | urls (http, git, ssh, file, s3, databases and others)     | `https://asdf.com`                             |
 | path              | file paths                                                | `path/to/file`                                 |
 | hex               | hexidecimal numbers                                       | `0x00FF`                                       |
 | kubernetes        | kubernetes identifier                                     | `deployment.apps/zookeeper`                    |
@@ -297,6 +311,8 @@ A list of comma separated pattern names. Built-in patterns are the following:
 | git-status        | will match file paths in the output of git status         | `modified: ./path/to/file`                     |
 | git-status-branch | will match branch name in the output of git status        | `Your branch is up to date withname-of-branch` |
 | diff              | will match paths in diff output                           | `+++ a/path/to/file`                           |
+| email             | email addresses                                           | `joe@example.com`                              |
+| file              | files in the pane's directory, with a dot in their name   | `README.md`                                    |
 
 ## @fingers-use-system-clipboard
 

@@ -1,3 +1,4 @@
+require "./config"
 require "./hyperlinks"
 require "./pattern_join"
 require "./pattern_set"
@@ -17,7 +18,8 @@ module Fingers
     @regexes : Array(Tuple(String, Regex))
 
     # lines: joined, as capture-pane -J prints them; patterns by name
-    def initialize(@lines : Array(String), patterns : Hash(String, String), @width : Int32, @links = {} of Int32 => Array(Hyperlinks::Link))
+    def initialize(@lines : Array(String), patterns : Hash(String, String), @width : Int32, @links = {} of Int32 => Array(Hyperlinks::Link), exclude = Fingers.config.exclude.values)
+      @exclude = exclude.empty? ? /(?!)/ : Regex.new(PatternJoin.join(exclude))
       @regexes = patterns.map { |name, pattern| {name, Regex.new(pattern)} }
       @pattern = patterns.empty? ? /(?!)/ : Regex.new(PatternJoin.join(patterns.values))
     end
@@ -49,7 +51,11 @@ module Fingers
     private def on_line(line, links) : Array(Tuple(String, String, Int32, Int32))
       result = links.map { |link| {PatternSet::HYPERLINK, link.uri, link.start, link.size} }
 
+      excluded = [] of Tuple(Int32, Int32)
+      line.scan(@exclude) { |found| excluded << {found.begin, found.end} }
+
       line.scan(@pattern) do |found|
+        next if excluded.any? { |(start, finish)| start < found.end && found.begin < finish }
         next if links.any? { |link| link.start < found.end && found.begin < link.finish }
 
         @regexes.each do |name, regex|

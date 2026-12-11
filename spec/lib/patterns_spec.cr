@@ -1,5 +1,6 @@
 require "../spec_helper"
 require "../../src/fingers/config"
+require "../../src/fingers/pattern_join"
 require "string_scanner"
 
 def matches_for(pattern_name, input)
@@ -187,6 +188,47 @@ Changes not staged for commit:
 
     it "stays out of urls" do
       matches_for("url", "at https://a.com/b?c=d.e, or https://x.org.").should eq ["https://a.com/b?c=d.e", "https://x.org"]
+    end
+  end
+
+  it "leaves out what surrounds a url" do
+    {"<https://a.b/c>", "`https://a.b/c`", "(https://a.b/c)", "[x](https://a.b/c)", "**https://a.b/c**", "[https://a.b/c]"}.each do |text|
+      matches_for("url", text).should eq ["https://a.b/c"]
+    end
+    matches_for("url", "(see https://en.wikipedia.org/wiki/A_(b))").should eq ["https://en.wikipedia.org/wiki/A_(b)"]
+    matches_for("url", "http://[::1]:80/x s3://b/k postgres://u:p@h/db").should eq ["http://[::1]:80/x", "s3://b/k", "postgres://u:p@h/db"]
+  end
+
+  it "takes whole paths" do
+    matches_for("path", "/usr/include/c++/13/new app/[id]/page.tsx [a]/b x%20y/z.txt").should eq ["/usr/include/c++/13/new", "app/[id]/page.tsx", "[a]/b", "x%20y/z.txt"]
+    matches_for("path", "[/usr/bin] --prefix=/usr +/a/b a-b/c").should eq ["/usr/bin", "/usr", "/a/b", "a-b/c"]
+  end
+
+  it "finds shas only as words with a digit" do
+    matches_for("sha", "feedback defaced facade1 abc1234..def5678 sha256:aabbccd1").should eq ["facade1", "abc1234", "def5678", "aabbccd1"]
+  end
+
+  it "finds addresses" do
+    matches_for("ipv6", "fe80::1ff:fe23:4567:890a%eth0 ::1 2001:db8::/32 1:2:3:4:5:6:7:8").should eq ["fe80::1ff:fe23:4567:890a%eth0", "::1", "2001:db8::/32", "1:2:3:4:5:6:7:8"]
+    matches_for("ipv6", "10:30:45 std::add face::bed a:1:2 00:1a:2b:3c:4d:5e :: 1:2").should be_empty
+    matches_for("mac", "at 00:1a:2b:3c:4d:5e on").should eq ["00:1a:2b:3c:4d:5e"]
+    matches_for("email", "Joe <joe.b+x@a-b.co.uk>, @scope/pkg x@y").should eq ["joe.b+x@a-b.co.uk"]
+  end
+
+  it "finds colors and capital uuids" do
+    matches_for("color", "#fa8072 #FA8072cc #123 #fa80721").should eq ["#fa8072", "#FA8072cc"]
+    matches_for("uuid", "A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11").size.should eq 1
+  end
+
+  it "finds the new name of a renamed file" do
+    matches_for("git-status", "  renamed:    a.cr -> b.cr").should eq ["b.cr"]
+    matches_for("git-status", "  both modified:   x.cr").should eq ["x.cr"]
+  end
+
+  it "takes no time for long lines" do
+    pattern = Regex.new(Fingers::PatternJoin.join(Fingers::BUILTIN_PATTERNS.values.reject(&.empty?)))
+    {"-" * 20_000, "a-" * 10_000, "abcdefgh" * 2_000}.each do |line|
+      Time.measure { line.scan(pattern) }.should be < 200.milliseconds
     end
   end
 end

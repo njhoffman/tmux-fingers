@@ -28,6 +28,7 @@ module Fingers
           result << {key, DESCRIPTIONS[action]? || "copy, then #{Path[action.split.first].basename}"}
         end
         result << {"Tab", "pick several, Tab again to finish"}
+        result << {"Enter", "finish those as one, with no spaces"}
       end
 
       result << {"Backspace", "take back a letter"}

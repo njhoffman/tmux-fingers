@@ -50,6 +50,11 @@ module Fingers
       all[HYPERLINK]? == "" && on?(HYPERLINK)
     end
 
+    # Some patterns depend on the pane
+    def fill(name : String, &)
+      all[name] = yield if all[name]? == ""
+    end
+
     def toggle(name)
       on?(name) ? off.add(name) : off.delete(name)
     end

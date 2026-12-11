@@ -11,8 +11,10 @@ module Fingers
     property text : String
     property hint : String
     property offset : Tuple(Int32, Int32)
+    # line and column in a file, from the text after the match
+    property place : Array(String)
 
-    def initialize(@text, @hint, @offset)
+    def initialize(@text, @hint, @offset, @place = [] of String)
     end
   end
 
@@ -25,6 +27,10 @@ module Fingers
     @n_matches : Int32 | Nil
     @reuse_hints : Bool
     @hint_position : String
+    @exclude : Regex | Nil
+
+    # "file:12:3", "file(12,3)" and Python's "file", line 12
+    PLACE = /\A(?::(\d+)(?::(\d+))?|\((\d+)(?:,\s*(\d+))?\)|", line (\d+))/
 
     ERASE_TO_END = "\e[K"
 
@@ -40,7 +46,9 @@ module Fingers
       reuse_hints = false,
       hint_position = Fingers.config.hint_position,
       @hyperlinks = {} of Int32 => Array(Hyperlinks::Link),
+      exclude = Fingers.config.exclude.values,
     )
+      @exclude = exclude.empty? ? nil : Regex.new(PatternJoin.join(exclude))
       @lines = input
       @width = width
       @target_by_hint = {} of String => Target
@@ -49,7 +57,7 @@ module Fingers
       @output = output
       @formatter = formatter
       @huffman = huffman
-      @patterns = patterns
+      @patterns = patterns.reject(&.empty?)
       @alphabet = alphabet
       @reuse_hints = reuse_hints
       @hint_position = hint_position
@@ -72,6 +80,7 @@ module Fingers
     end
 
     def change(@patterns : Array(String), @hyperlinks : Hash(Int32, Array(Hyperlinks::Link)))
+      @patterns = @patterns.reject(&.empty?)
       @candidates = nil
       @pattern = nil
       @n_matches = nil
@@ -79,7 +88,7 @@ module Fingers
     end
 
     def hint_for(text) : String | Nil
-      target_by_text[text]?.try(&.hint)
+      target_by_hint.each_value.find { |target| target.text == text }.try(&.hint)
     end
 
     # private
@@ -145,7 +154,12 @@ module Fingers
 
     # Something to hint: text is what is highlighted, or with an offset, the
     # part of it there; payload is what is copied
-    record Candidate, start : Int32, text : String, payload : String, offset : Tuple(Int32, Int32) | Nil do
+    record Candidate, start : Int32, text : String, payload : String, offset : Tuple(Int32, Int32) | Nil, place : Array(String) = [] of String do
+      # Matches with the same one share a hint
+      def key
+        place.empty? ? payload : "#{payload}:#{place.join(':')}"
+      end
+
       def finish
         start + text.size
       end
@@ -169,10 +183,28 @@ module Fingers
         next if links.any? { |link| link.start < match.end(0) && match.begin(0) < link.finish }
 
         payload = captured_text_for_match(match)
-        result << Candidate.new(match.begin(0), match[0], payload, relative_capture_offset_for_match(match, payload))
+        result << Candidate.new(match.begin(0), match[0], payload, relative_capture_offset_for_match(match, payload), place_after(line, match.end(0), payload))
       end
 
-      links.empty? ? result : result.sort_by!(&.start)
+      result.sort_by!(&.start) unless links.empty?
+      without_excluded(result, line)
+    end
+
+    # Where in the file a match is, when it looks like one
+    private def place_after(line, finish, payload) : Array(String)
+      return [] of String unless {':', '(', '"'}.includes?(line[finish]?)
+      return [] of String unless payload.matches?(/\A[^:]*[[:alpha:]][^:]*\z/)
+
+      line[finish..].match(PLACE).try(&.captures.compact) || [] of String
+    end
+
+    private def without_excluded(candidates, line)
+      exclude = @exclude
+      return candidates if exclude.nil? || candidates.empty?
+
+      excluded = [] of Tuple(Int32, Int32)
+      line.scan(exclude) { |match| excluded << {match.begin(0), match.end(0)} }
+      candidates.reject { |candidate| excluded.any? { |(start, finish)| start < candidate.finish && candidate.start < finish } }
     end
 
     def hint_line(line, line_index) : String
@@ -199,7 +231,7 @@ module Fingers
       text = candidate.text
       offset = candidate.offset
       rel = offset ? offset[0] : 0
-      hint = hint_for_text(candidate.payload)
+      hint = hint_for_text(candidate.key)
 
       # hint is longer than highlighted text, put it back in hint stack
       if hint.size > candidate.size
@@ -207,7 +239,7 @@ module Fingers
         return {text, 0}
       end
 
-      build_target(candidate.payload, hint, {line_index, candidate.start + rel})
+      build_target(candidate, hint, {line_index, candidate.start + rel})
 
       if !state.input.empty? && !hint.starts_with?(state.input)
         return {text, 0}
@@ -262,11 +294,11 @@ module Fingers
       {capture_start - match_start, captured_text.size}
     end
 
-    def build_target(text, hint, offset)
-      target = Target.new(text, hint, offset)
+    def build_target(candidate, hint, offset)
+      target = Target.new(candidate.payload, hint, offset, candidate.place)
 
       target_by_hint[hint] = target
-      target_by_text[text] = target
+      target_by_text[candidate.key] = target
 
       target
     end
@@ -294,7 +326,7 @@ module Fingers
     end
 
     def count_unique_matches
-      candidates.flat_map(&.map(&.payload)).to_set.size
+      candidates.flat_map(&.map(&.key)).to_set.size
     end
 
     def count_matches

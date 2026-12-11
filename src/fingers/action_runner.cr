@@ -17,6 +17,7 @@ module Fingers
       @alt_action : String | Nil,
       @shift_action : String | Nil,
       @line : String | Nil = nil,
+      @place : Array(String) = [] of String,
     )
     end
 
@@ -136,7 +137,9 @@ module Fingers
     end
 
     def action_env
-      {"MODIFIER" => modifier, "HINT" => hint, "PANE_ID" => original_pane.pane_id}
+      env = {"MODIFIER" => modifier, "HINT" => hint, "PANE_ID" => original_pane.pane_id}
+      {"MATCH_LINE", "MATCH_COLUMN"}.zip?(@place) { |name, value| env[name] = value if value }
+      env
     end
 
     private property action : String | Nil do

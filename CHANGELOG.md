@@ -6,6 +6,24 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.16.0] - 2026-12-11
+
+### Added
+
+- New built-in patterns: `ipv6`, `mac`, `color`, `email` and `file`, the files in the pane's directory. `url` knows
+  more protocols, `uuid` takes capitals and `git-status` finds renamed files.
+- `@fingers-exclude-N`: patterns of text that is never hinted.
+- `MATCH_LINE` and `MATCH_COLUMN` for actions, from what follows a match as in `file.c:12:3`. Matches of one file on
+  different lines get their own hints.
+- Enter in multi mode joins the matches without spaces.
+
+### Fixed
+
+- URLs no longer take the `>` or backtick after them, and keep `(brackets)` of their own.
+- Paths with `+`, `%` or `[brackets]` are found whole.
+- The start of words like "feedback" was hinted as a SHA.
+- Long lines without a slash took up to 60 ms.
+
 ## [2.15.0] - 2026-12-11
 
 ### Changed

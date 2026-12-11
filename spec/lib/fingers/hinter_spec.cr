@@ -216,4 +216,36 @@ Changes not staged for commit:
       hinter.lookup("y").should be_nil
     end
   end
+
+  describe "places and exclusions" do
+    run_on = ->(lines : Array(String), exclude : Array(String)) do
+      hinter = Fingers::Hinter.new(
+        input: lines, width: 60, patterns: [Fingers::BUILTIN_PATTERNS["ip"], Fingers::BUILTIN_PATTERNS["path"]],
+        state: ::Fingers::State.new, alphabet: ["x", "y", "z"], output: TextOutput.new,
+        hint_position: "left", reuse_hints: true, exclude: exclude
+      )
+      hinter.run
+      hinter
+    end
+
+    it "tells the line and column after a file" do
+      hinter = run_on.call(["a/b.cr:12:3 x", "a/b.cr(7) x", "File \"/c/d.py\", line 9"], [] of String)
+
+      ["z", "y", "x"].map { |hint| hinter.lookup(hint).not_nil! }.map { |target| {target.text, target.place} }.should eq [
+        {"a/b.cr", ["12", "3"]}, {"a/b.cr", ["7"]}, {"/c/d.py", ["9"]},
+      ]
+    end
+
+    it "has no places for anything else" do
+      hinter = run_on.call(["10.0.0.1:80 10.0.0.1:90"], [] of String)
+      hinter.lookup("z").should be_nil
+      hinter.lookup("x").not_nil!.place.should be_empty
+    end
+
+    it "leaves out what is excluded" do
+      hinter = run_on.call(["nick@host:/home/nick $ ls /tmp/x", "10.0.0.1"], ["^\\S+@\\S+ \\$", "\\.1\\b"])
+      hinter.lookup("x").not_nil!.text.should eq "/tmp/x"
+      hinter.lookup("y").should be_nil
+    end
+  end
 end
