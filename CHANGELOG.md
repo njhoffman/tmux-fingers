@@ -18,7 +18,7 @@ entries are upstream's.
 ### Changed
 
 - `load-config` no longer takes most of a second.
-- Starting is back to the speed of 2.7.1; 2.8.0 was 10 to 17 ms slower.
+- Starting is about 10 ms faster than in 2.8.0, which had made it slower.
 - An invalid option is reported and left out. It used to stop everything, without a key bound.
 - Starting fingers while it is running elsewhere on the server takes over from it.
 - `:open:` hands the match to the opener as one argument.
