@@ -90,15 +90,15 @@ Categories: bug feature refactor docs test chore perf
   instructions (`~/.shell/claude/CLAUDE.global.md`, shell 0.213.0) have it write them as `$> COMMAND <$` on one line;
   `@fingers-pattern-command` in the tmux config (0.68.0) hints the command alone. Commands over about 70 columns go
   in a script, since Claude Code wraps lines itself and fingers matches line by line.
-- [~] **Search every match of the pane in fzf, scrollback included.** (p2) [feature] (added 2026-12-11) A hotkey that
+- [x] **Search every match of the pane in fzf, scrollback included.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 08:10) A hotkey that
   captures the active pane with its history, runs the patterns over it and lists the matches in `fzf-tmux`, each
   labelled with how many lines up it is and the pattern it belongs to. Moving in the list scrolls the pane there in
   copy mode and highlights the match. Needs: the joined pattern to say which alternative matched (a named group per
   pattern), and an fzf `focus` binding that drives copy mode (`goto-line`, then select the match). fzf has to be a
   split, not a popup covering the pane. Upstream #169 asks for part of it. extrakto (ctrl-e, and Space in fingers
   mode) is close but has no labels and does not jump. Nick wants it on alt-o, integrated with fzx.
-  `tmux-fingers matches` and `show-match` (2.11.0) do the work; left is a mode of fzx's capture module, which opens
-  in a split as the popup of alt-o covers the pane.
+  `tmux-fingers matches` and `show-match` (2.11.0) and the `fingers` mode of fzx's capture module
+  (0.165.0), which opens in a split as the popup of alt-o covers the pane.
 - [x] **Turn patterns on and off while running.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:56) For the user's and the built-in ones.
   Today it takes an edit of `@fingers-enabled-builtin-patterns` and a reload, and custom ones cannot be turned off
   at all. `config.patterns` already holds both by name. Proposal: a key in fingers mode opens a menu of the patterns
