@@ -139,6 +139,9 @@ Categories: bug feature refactor docs test chore perf
 
 - [x] **Track speed over time.** (p2) [test] (added 2026-12-11) (done 2026-12-11 07:33) `just bench`, with the history
   in `dev/bench/history.jsonl`.
+- [ ] **The benchmark misses what matters.** (p2) [test] (added 2026-12-11) The same binary differs by 10 ms from run to
+  run, as versions are timed minutes apart: alternate them. It also stops before the keys are taken and never times
+  the way out: 2.13.1 took a whole use from 91 to 61 ms and it showed nothing.
 - [x] **Try a release build.** (p2) [perf] (added 2026-12-11) (done 2026-12-11 08:16) The wizard and the benchmark build with `--production` only,
   which does not optimize; `--release` is what upstream's downloads use. It is worth 20 ms of 62 on a dense screen: used by the
   wizard, `just bench` and the tmux config's plugins.sh.
