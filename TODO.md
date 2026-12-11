@@ -1,16 +1,68 @@
 # tmux-fingers task list
 
-From two full scans on 2026-12-11. The first took in every source file, the specs
+From three full scans on 2026-12-11. The first took in every source file, the specs
 and CI, upstream's issues and pull requests, and the branches of every fork with
 recent commits (`docs/upstream.md` has that survey); the second went over them
-again, tried the suspected bugs out, and added tmux-thumbs and its forks. Items
-marked **Decision** wait for an answer from Nick; the rest can be picked up as
+again, tried the suspected bugs out, and added tmux-thumbs and its forks; the
+third read 2.17.2 and found nothing new upstream. *Reproduced* means seen in a
+private tmux server. Items marked **Decision** wait for an answer from Nick; the rest can be picked up as
 they are.
 
 Reviewed: 2026-12-11
 
 Priority: `(p1)` urgent, `(p2)` normal, `(p3)` low.
 Categories: bug feature refactor docs test chore perf
+
+## 1. Reliability
+
+- [ ] **Nothing happens in a directory with a quote in its name.** (p1) [bug] (added 2026-12-11) *Reproduced* with `a"b`:
+  `PANE_FORMAT` puts `pane_current_path` in JSON as it is, so parsing it fails. The `TODO` in `to_tmux_string` is this.
+- [ ] **A start that fails early says nothing.** (p2) [bug] (added 2026-12-11) *Reproduced* with the one above: what is raised
+  before the hints show only reaches the log. Show a message, as the later errors do.
+- [ ] **Over `view-mode` and the tree, the hints are for the text underneath.** (p2) [bug] (added 2026-12-11) *Reproduced* with a
+  `run-shell`'s output and `choose-tree`. `capture-pane -M` has the mode's screen since tmux 3.6; before that, say so.
+- [ ] **A slow pattern stops `matches`, so fzx's list is empty.** (p2) [bug] (added 2026-12-11) *Reproduced* with `(x+x+)+y`:
+  `match limit exceeded`. 2.15.0 made `start` go on without the pattern, not `MatchList`.
+- [ ] **A slow `@fingers-exclude-N` closes fingers mode.** (p2) [bug] (added 2026-12-11) *Reproduced*. `drop_failing_patterns`
+  does not try it. By reading, not reproduced: the regexes of `@fingers-highlight-style-NAME` have the same hole.
+- [ ] **After an update every option is at its default until a reload.** (p2) [bug] (added 2026-12-11) *Reproduced*: a
+  `config.json` without a newer option fails to load as a whole. Give the properties their defaults when reading it.
+- [ ] **Going to another window leaves the keyboard taken.** (p2) [bug] (added 2026-12-11) *Reproduced* with a script's
+  `select-window`: every key goes to hints nobody sees, until q. Leave, as on a detach.
+- [ ] **In a small pane the pattern menu works unseen.** (p3) [bug] (added 2026-12-11) *Reproduced* in 9 columns: nothing is
+  drawn, but a letter turns a pattern off. The help takes a key unseen too. Show a message instead.
+- [ ] **The window's name changes while hints show.** (p3) [bug] (added 2026-12-11) *Reproduced* with `automatic-rename`: `sleep`
+  becomes `tmux`. Turn it off for that window meanwhile, and put it back.
+- [ ] **A `TMUX` without commas crashes every command.** (p3) [bug] (added 2026-12-11) *Reproduced* with an empty one, even for
+  `version`: `Dirs::TMUX_PID` takes the second field.
+- [ ] **A development tmux may not be recognised.** (p3) [bug] (added 2026-12-11) By reading: `tmux master` has no number, and
+  `tmux_version_to_semver` raises. Take it as the newest.
+- [ ] **The log only grows.** (p3) [chore] (added 2026-12-11) Start anew above some size. `action-output` is also readable by
+  other users of the machine, and can hold what an action printed.
+
+## 2. Options and patterns
+
+- [ ] **One's own pattern loses to a built-in one of that name.** (p2) [bug] (added 2026-12-11) *Reproduced*:
+  `@fingers-pattern-url` is ignored without a word, as `add_builtin_patterns` writes over it.
+- [ ] **A dash in a pattern's name becomes an underscore.** (p2) [bug] (added 2026-12-11) *Reproduced*: `@fingers-pattern-my-pat`
+  is "unknown" to `--patterns my-pat`, and one named `git-status` is added beside the built-in. Take either.
+- [ ] **`on` means off.** (p2) [bug] (added 2026-12-11) *Reproduced*: `@fingers-hyperlinks on` and `yes` turn it off, as only `1`
+  and `true` are true. Take tmux's words, and report anything else. A spec states today's behavior.
+- [ ] **Plain words are hinted as kubernetes.** (p2) [bug] (added 2026-12-11) *Reproduced*: `node_modules`, `eventually`,
+  `podcast`, `secretary`, `services`. Ask for a `/` or a word boundary, and escape its dots.
+- [ ] **Hex colors and more styles.** (p2) [feature] (added 2026-12-11) *Reproduced*: `fg=#ff8800`, `fg=brightred`, `underline`
+  and `strikethrough` are refused, though the README promises tmux's syntax; `colour999` is taken.
+- [ ] **Old keys stay bound after a reload.** (p3) [bug] (added 2026-12-11) *Reproduced*: after changing `@fingers-key` both
+  work. Remember what was bound, and unbind it. The same goes for keys dropped from the fingers table.
+- [ ] **No way to have no jump key.** (p3) [bug] (added 2026-12-11) *Reproduced*: an empty `@fingers-jump-key` only logs `unknown
+  key`. Leave it unbound, and show the error for a key that is really wrong.
+- [ ] **Git status misses some.** (p3) [bug] (added 2026-12-11) *Reproduced*: a submodule keeps ` (new commits, modified
+  content)`; the branch in `ahead of 'origin/x'` is not hinted as a branch.
+- [ ] **More to hint.** (p3) [feature] (added 2026-12-11) `host:port` as one (`localhost:3000` gives `3000`), ticket numbers
+  (`ABC-123`), ARNs, `name@version` (taken for an email), quoted paths with spaces, `Makefile` and other well-known
+  names without a dot.
+- [ ] **Let `n` be a hint letter.** (p3) [feature] (added 2026-12-11) It is left out since the rewrite, and no key uses it. From
+  TommyAmberson's fork; one letter more means fewer two-letter hints.
 
 ## 3. How it looks and what it does
 
@@ -30,6 +82,31 @@ Categories: bug feature refactor docs test chore perf
   (`whole-use-floating`), they take 1 to 2 ms more, and they need tmux's development version.
 - [x] **Space does nothing by itself.** (p3) [refactor] (added 2026-12-11) (done 2026-12-11 11:15) `fzf` was bound by `load-config` and ignored in
   `view.cr`. Removed; the tmux config's extrakto binding stays.
+- [ ] **An action for each pattern.** (p2) [feature] (added 2026-12-11) **Decision**: URLs open, hashes `git show`, the rest is
+  copied. At the least give actions the pattern's name in the environment; or `@fingers-main-action-NAME`, as highlights
+  have.
+- [ ] **Without a display, copying reports a failure.** (p2) [bug] (added 2026-12-11) *Reproduced*: with no `DISPLAY`, as over
+  ssh, `wl-copy` or `xclip` is still run and "the action failed" shows, though tmux's buffer got the text. Skip them.
+- [ ] **Several picks and `:copy-line:`, `:select:` or `:jump:`.** (p3) [bug] (added 2026-12-11) The first copies only the matches
+  and `:select:` does nothing (both *reproduced*; `:jump:` by reading), as `process_result` looks up a hint and there is
+  none. Copy the lines; for the others use the last pick. `HINT` and `MATCH_LINE` are missing too.
+- [ ] **Tell when several are being picked.** (p3) [feature] (added 2026-12-11) Nothing on the screen shows that Tab was pressed,
+  or how many are picked.
+- [ ] **Old line drawing shows as letters.** (p3) [bug] (added 2026-12-11) *Reproduced*: programs that use the terminal's
+  alternate character set have `lqqk` for their boxes. `Hyperlinks.parse` drops the switches to it.
+
+## 4. Speed, tests and docs
+
+- [ ] **`just lint` always fails.** (p2) [chore] (added 2026-12-11) On shellcheck notes about the checks' own `eval` strings
+  (SC2016), so a real finding would go unseen. Turn that one off in `spec/e2e`.
+- [ ] **CI stops at the first tmux version that fails.** (p3) [test] (added 2026-12-11) And takes six minutes: the versions run one
+  after the other. Use a matrix. Some checks take 30 s though they pass; find what they wait for.
+- [ ] **Benchmark `matches`.** (p3) [test] (added 2026-12-11) `just bench` leaves it out, and fzx waits for it: 0.7 s for 50,000
+  lines, plus the capture.
+- [ ] **Test the bugs above in the drawing and the actions.** (p3) [test] (added 2026-12-11) The specs use a fake tmux, so odd
+  directories, modes and window changes need end-to-end checks.
+- [ ] **`docs/upstream.md` points at finished items.** (p3) [docs] (added 2026-12-11) It still has things "in `TODO.md`" that were
+  done in 2.16.0 and 2.17.0, or dropped.
 
 ## Completed
 
