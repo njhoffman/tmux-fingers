@@ -62,6 +62,10 @@ module Fingers
       target_by_hint.fetch(hint) { nil }
     end
 
+    def hint_starting_with?(letters) : Bool
+      target_by_hint.each_key.any?(&.starts_with?(letters))
+    end
+
     # private
 
     private getter :hints,

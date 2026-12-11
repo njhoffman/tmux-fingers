@@ -6,6 +6,32 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-11
+
+### Added
+
+- `?` in fingers mode lists the keys that are not hints: what each modifier does, and your own keys too.
+- `Backspace` takes back a letter of a hint, and a letter that starts no hint is ignored instead of hiding them all.
+- The `:copy-line:` action copies the whole line a match is in.
+- Actions get the pane's id in `PANE_ID`, and can start with `~/`.
+
+### Changed
+
+- `load-config` no longer takes most of a second.
+- Starting is back to the speed of 2.7.1; 2.8.0 was 10 to 17 ms slower.
+- An invalid option is reported and left out. It used to stop everything, without a key bound.
+- Starting fingers while it is running elsewhere on the server takes over from it.
+- `:open:` hands the match to the opener as one argument.
+
+### Fixed
+
+- `:jump:` lands on matches below or inside wrapped lines.
+- When tmux-fingers is killed, the next key also brings back the prefix and the pane.
+- Matches with quotes or spaces can be opened.
+- Patterns that only fail in combination are reported when the configuration loads.
+- State of tmux servers that have ended is removed.
+- The plugin works from a directory with spaces in its name.
+
 ## [2.8.1] - 2026-12-11
 
 ### Added

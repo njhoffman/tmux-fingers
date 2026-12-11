@@ -49,7 +49,7 @@ function install_from_source() {
     exit 1
   fi
 
-  pushd $CURRENT_DIR > /dev/null
+  pushd "$CURRENT_DIR" > /dev/null
     WIZARD_INSTALLATION_METHOD=build-from-source shards build --production
   popd > /dev/null
 
@@ -85,7 +85,7 @@ function download_binary() {
     exit 1
   fi
 
-  mkdir -p $CURRENT_DIR/bin
+  mkdir -p "$CURRENT_DIR/bin"
 
   echo "Getting latest release..."
 
@@ -98,8 +98,8 @@ function download_binary() {
 
   echo "Downloading binary from $url"
 
-  curl -L $url -o $CURRENT_DIR/bin/tmux-fingers
-  chmod a+x $CURRENT_DIR/bin/tmux-fingers
+  curl -L "$url" -o "$CURRENT_DIR/bin/tmux-fingers"
+  chmod a+x "$CURRENT_DIR/bin/tmux-fingers"
 
   echo "Download complete!"
   exit 0
@@ -139,15 +139,15 @@ menu_args=(
 )
 
 if [[ -n "$(asset_suffix)" ]]; then
-  menu_args+=("Download binary" b "new-window \"$CURRENT_DIR/install-wizard.sh download-binary\"")
+  menu_args+=("Download binary" b "new-window \"'$CURRENT_DIR/install-wizard.sh' download-binary\"")
 fi
 
 if [[ "$PLATFORM" == "Darwin" ]]; then
-  menu_args+=("Install with brew" w "new-window \"$CURRENT_DIR/install-wizard.sh install-with-brew\"")
+  menu_args+=("Install with brew" w "new-window \"'$CURRENT_DIR/install-wizard.sh' install-with-brew\"")
 fi
 
 menu_args+=(
-  "Build from source (crystal required)" s "new-window \"$CURRENT_DIR/install-wizard.sh install-from-source\""
+  "Build from source (crystal required)" s "new-window \"'$CURRENT_DIR/install-wizard.sh' install-from-source\""
   ""
   "Exit" q ""
 )

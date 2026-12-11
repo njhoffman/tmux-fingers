@@ -15,15 +15,18 @@ module Fingers
       @ctrl_action : String | Nil,
       @alt_action : String | Nil,
       @shift_action : String | Nil,
+      @line : String | Nil = nil,
     )
     end
 
     def run
-      tmux.set_buffer(match, Fingers.config.use_system_clipboard)
+      tmux.set_buffer(copied_text, Fingers.config.use_system_clipboard)
 
       return if final_shell_command.nil? || final_shell_command.not_nil!.empty?
 
       cmd_path, *args = Process.parse_arguments(final_shell_command.not_nil!)
+      cmd_path = Path[cmd_path].expand(home: true).to_s if cmd_path.starts_with?("~/")
+      args << expanded_match.to_s if mode != "jump" && action == ":open:"
 
       cmd = Process.new(
         cmd_path,
@@ -35,7 +38,7 @@ module Fingers
         env: action_env
       )
 
-      cmd.input.print(expanded_match)
+      cmd.input.print(action == ":copy-line:" ? copied_text : expanded_match)
       cmd.input.flush
     end
 
@@ -50,7 +53,7 @@ module Fingers
 
     private def action_command
       case action
-      when ":copy:"
+      when ":copy:", ":copy-line:"
         copy
       when ":open:"
         open
@@ -63,6 +66,13 @@ module Fingers
       else
         shell_action
       end
+    end
+
+    private def copied_text : String
+      line = @line
+      return match if line.nil? || mode == "jump" || action != ":copy-line:"
+
+      line.strip
     end
 
     def copy
@@ -116,7 +126,7 @@ module Fingers
     end
 
     def action_env
-      {"MODIFIER" => modifier, "HINT" => hint}
+      {"MODIFIER" => modifier, "HINT" => hint, "PANE_ID" => original_pane.pane_id}
     end
 
     private property action : String | Nil do
@@ -158,11 +168,11 @@ module Fingers
 
     def system_open_command
       @system_open_command ||= if program_exists?("cygstart")
-                                 "xargs cygstart"
+                                 "cygstart"
                                elsif program_exists?("xdg-open")
-                                 "xargs xdg-open"
+                                 "xdg-open"
                                elsif program_exists?("open")
-                                 "xargs open"
+                                 "open"
                                end
     end
 

@@ -1,6 +1,7 @@
 require "../tmux"
 require "./hinter"
 require "./state"
+require "./help"
 require "./action_runner"
 
 module Fingers
@@ -14,6 +15,7 @@ module Fingers
     @original_pane : Tmux::Pane
     @tmux : Tmux
     @mode : String
+    @actions : Hash(String, String)
 
     def initialize(
       @hinter,
@@ -22,6 +24,7 @@ module Fingers
       @state,
       @tmux,
       @mode,
+      @actions = {} of String => String,
     )
     end
 
@@ -40,6 +43,12 @@ module Fingers
     def process_input(input : String)
       command, *args = input.split(":")
 
+      if state.show_help
+        state.show_help = false
+        render
+        return
+      end
+
       case command
       when "hint"
         char, modifier = args
@@ -47,6 +56,9 @@ module Fingers
       when "exit"
         request_exit!
       when "toggle-help"
+        show_help
+      when "backspace"
+        take_back_letter
       when "toggle-multi-mode"
         process_multimode
       when "fzf"
@@ -63,6 +75,9 @@ module Fingers
     end
 
     private def process_hint(char, modifier)
+      # a letter that leads nowhere would hide every hint
+      return unless hinter.hint_starting_with?(state.input + char)
+
       state.input += char
       state.modifier = modifier
 
@@ -73,6 +88,20 @@ module Fingers
       else
         handle_match(match.not_nil!.text)
       end
+    end
+
+    private def take_back_letter
+      return if state.input.empty?
+
+      state.input = state.input.rchop
+      render
+    end
+
+    private def show_help
+      state.show_help = true
+      help = Help.new(mode, @actions, tmux.other_fingers_keys(Process.executable_path || "tmux-fingers"))
+      output.print help.draw(original_pane.pane_width, original_pane.pane_height)
+      output.flush
     end
 
     private def process_multimode

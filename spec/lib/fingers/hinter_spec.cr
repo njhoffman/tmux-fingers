@@ -108,6 +108,10 @@ Changes not staged for commit:
     )
 
     hinter.run
+
+    alphabet.count { |hint| hinter.lookup(hint) }.should eq 3
+    hinter.hint_starting_with?("f").should be_true
+    hinter.hint_starting_with?("x").should be_false
   end
 
   it "can rerender when not reusing hints" do

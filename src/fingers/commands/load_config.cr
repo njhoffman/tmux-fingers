@@ -3,6 +3,7 @@ require "file_utils"
 require "./base"
 require "../dirs"
 require "../config"
+require "../saved_state"
 require "../options"
 require "../options/*"
 require "../../tmux"
@@ -23,29 +24,61 @@ class Fingers::Commands::LoadConfig < Cling::Command
   end
 
   def run(arguments, options) : Nil
-    validate_options!
+    errors = validate_options
     parse_tmux_conf
+    errors.concat(drop_broken_patterns)
+
+    save_config
+    remove_old_state
     setup_bindings
+
+    report(errors)
   end
 
   # private
 
   def parse_tmux_conf
-    options = shell_safe_options
-
-    Fingers.reset_config
-
-    options.each do |option, value|
+    shell_safe_options.each do |option, value|
       Fingers::Options.parse(option, value, config)
     end
 
     add_builtin_patterns
 
     config.tmux_version = tmux_version
+  end
 
-    config.save
-
+  def save_config
     Fingers.reset_config
+    config.save
+    Fingers.reset_config
+  end
+
+  # Patterns that are fine alone can still fail together, as they are used
+  def drop_broken_patterns : Array(String)
+    errors = [] of String
+    kept = {} of String => String
+
+    config.patterns.each do |name, pattern|
+      Regex.new("(#{[*kept.values, pattern].join('|')})")
+      kept[name] = pattern
+    rescue e : ArgumentError
+      errors << "#{to_tmux_option("pattern-#{name}")}: does not work with the other patterns: #{e.message}"
+    end
+
+    config.patterns = kept
+    errors
+  end
+
+  # Every tmux server has its own directory: remove those of servers that ended
+  def remove_old_state
+    Dir.each_child(Fingers::Dirs::STATE) do |name|
+      match = name.match(/^tmux-(\d+)$/)
+      next unless match && !SavedState.alive?(match[1].to_i64)
+
+      FileUtils.rm_rf(Fingers::Dirs::STATE / name)
+    end
+  rescue e : File::Error
+    Log.error { "Could not remove old state: #{e.message}" }
   end
 
   def add_builtin_patterns
@@ -63,51 +96,77 @@ class Fingers::Commands::LoadConfig < Cling::Command
     end
   end
 
+  # All in one tmux call: one per key takes most of a second
   def setup_bindings
-    setup_root_bindings if Fingers.config.enable_bindings
-    setup_fingers_mode_bindings
-    `tmux set-option -g @fingers-cli #{cli}`
+    commands = [] of Array(String)
+
+    commands.concat(root_bindings) if Fingers.config.enable_bindings
+    commands.concat(fingers_mode_bindings)
+    commands << ["set-option", "-g", "@fingers-cli", quoted_cli]
+
+    path = Fingers::Dirs::ROOT / "bindings.conf"
+    File.write(path, commands.map { |command| Process.quote(command) }.join("\n") + "\n")
+
+    error = IO::Memory.new
+    status = Process.run("tmux", ["source-file", path.to_s], error: error)
+    Log.error { "Could not bind keys: #{error}" } unless status.success?
   end
 
-  def setup_root_bindings
-    `tmux bind-key #{Fingers.config.key} run-shell -b "#{cli} start "\#{pane_id}" >>#{Fingers::Dirs::LOG_PATH} 2>&1"`
-    `tmux bind-key #{Fingers.config.jump_key} run-shell -b "#{cli} start --mode jump "\#{pane_id}" >>#{Fingers::Dirs::LOG_PATH} 2>&1"`
+  def root_bindings
+    log = Process.quote(Fingers::Dirs::LOG_PATH.to_s)
+
+    {Fingers.config.key => "start", Fingers.config.jump_key => "start --mode jump"}.map do |key, command|
+      ["bind-key", key, "run-shell", "-b", "#{quoted_cli} #{command} \#{pane_id} >>#{log} 2>&1"]
+    end
   end
 
-  def setup_fingers_mode_bindings
+  def fingers_mode_bindings
+    bindings = [] of Array(String)
+
     ("a".."z").to_a.each do |char|
       next if char.match(DISALLOWED_CHARS)
 
-      fingers_mode_bind(char, "hint:#{char}:main")
-      fingers_mode_bind(char.upcase, "hint:#{char}:shift")
-      fingers_mode_bind("C-#{char}", "hint:#{char}:ctrl")
-      fingers_mode_bind("M-#{char}", "hint:#{char}:alt")
+      bindings << fingers_mode_bind(char, "hint:#{char}:main")
+      bindings << fingers_mode_bind(char.upcase, "hint:#{char}:shift")
+      bindings << fingers_mode_bind("C-#{char}", "hint:#{char}:ctrl")
+      bindings << fingers_mode_bind("M-#{char}", "hint:#{char}:alt")
     end
 
-    fingers_mode_bind("Space", "fzf")
-    fingers_mode_bind("C-c", "exit")
-    fingers_mode_bind("q", "exit")
-    fingers_mode_bind("Escape", "exit")
+    {
+      "Space"  => "fzf",
+      "C-c"    => "exit",
+      "q"      => "exit",
+      "Escape" => "exit",
+      "?"      => "toggle-help",
+      "Enter"  => "noop",
+      "Tab"    => "toggle-multi-mode",
+      "BSpace" => "backspace",
+      "Any"    => "noop",
+    }.each { |key, command| bindings << fingers_mode_bind(key, command) }
 
-    fingers_mode_bind("?", "toggle-help")
-
-    fingers_mode_bind("Enter", "noop")
-    fingers_mode_bind("Tab", "toggle-multi-mode")
-
-    fingers_mode_bind("Any", "noop")
+    bindings
   end
 
-  def shell_safe_options
-    options = {} of String => String
+  # The valid ones
+  getter shell_safe_options : Hash(String, String) do
+    names = fingers_options_names.reject { |name| PRIVATE_OPTIONS.includes?(from_tmux_option(name)) }
 
-    fingers_options_names.each do |tmux_option|
-      option = from_tmux_option(tmux_option)
-      next if PRIVATE_OPTIONS.includes?(option)
+    names.map { |name| from_tmux_option(name) }.zip(option_values(names)).to_h
+  end
 
-      options[option] = `tmux show-option -gv #{tmux_option}`.chomp
-    end
+  # One tmux call for all, as each takes milliseconds
+  def option_values(names : Array(String)) : Array(String)
+    return [] of String if names.empty?
 
-    options
+    args = names.flat_map { |name| ["show-option", "-gv", name, ";"] }
+    output = IO::Memory.new
+    Process.run("tmux", args[0..-2], output: output)
+    values = output.to_s.lines
+
+    return values if values.size == names.size
+
+    # some value has several lines
+    names.map { |name| `tmux show-option -gv #{name}`.chomp }
   end
 
   def fingers_options_names
@@ -117,22 +176,26 @@ class Fingers::Commands::LoadConfig < Cling::Command
                                  .reject { |option| option.empty? }
   end
 
-  def validate_options!
-    options = shell_safe_options
-
+  # Leaves invalid options out, so that one does not disable all the rest
+  def validate_options : Array(String)
     errors = [] of String
 
-    options.each do |option, value|
+    shell_safe_options.reject! do |option, value|
       is_valid, message = Fingers::Options.valid?(option, value)
-
-      errors << "#{to_tmux_option(option).colorize.bold}: #{message}" unless is_valid
+      errors << "#{to_tmux_option(option)}: #{message}" unless is_valid
+      !is_valid
     end
 
-    unless errors.empty?
-      puts "[tmux-fingers] Configuration errors:".colorize(:red)
-      errors.each { |error| puts "  - #{error}" }
-      exit(1)
-    end
+    errors
+  end
+
+  def report(errors : Array(String))
+    return if errors.empty?
+
+    puts "[tmux-fingers] Configuration errors:".colorize(:red)
+    errors.each { |error| puts "  - #{error}" }
+    tmux.display_message(Tmux.escape_format("[tmux-fingers] #{errors.join("; ")}"), 5000)
+    exit(1)
   end
 
   def from_tmux_option(value)
@@ -144,11 +207,11 @@ class Fingers::Commands::LoadConfig < Cling::Command
   end
 
   def fingers_mode_bind(key, command)
-    `tmux bind-key -Tfingers "#{key}" run-shell -b "#{cli} send-input #{command}"`
+    ["bind-key", "-Tfingers", key, "run-shell", "-b", "#{quoted_cli} send-input #{command}"]
   end
 
-  def cli
-    Process.executable_path
+  def quoted_cli
+    Process.quote(Process.executable_path || "tmux-fingers")
   end
 
   def tmux

@@ -8,7 +8,7 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 
 | PR | What | Here |
 | --- | --- | --- |
-| [189](https://github.com/Morantron/tmux-fingers/pull/189) | `PANE_ID` for actions | in TODO |
+| [189](https://github.com/Morantron/tmux-fingers/pull/189) | `PANE_ID` for actions | done in 2.9.0 |
 | [188](https://github.com/Morantron/tmux-fingers/pull/188) | Easiest letters first, own alphabet, engram | in TODO, needs a decision |
 | [185](https://github.com/Morantron/tmux-fingers/pull/185) | Teardown after a crash | done in 2.8.0, more broadly |
 | [184](https://github.com/Morantron/tmux-fingers/pull/184) | OSC 8 hyperlinks | in TODO |
@@ -20,13 +20,13 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 | Issue | What | Here |
 | --- | --- | --- |
 | [187](https://github.com/Morantron/tmux-fingers/issues/187) | Full stop in paths | fixed in 2.8.0 |
-| [186](https://github.com/Morantron/tmux-fingers/issues/186) | Stranded pane | fixed in 2.8.0, except SIGKILL (in TODO) |
+| [186](https://github.com/Morantron/tmux-fingers/issues/186) | Stranded pane | fixed in 2.8.0 and 2.9.0 |
 | [182](https://github.com/Morantron/tmux-fingers/issues/182) | OSC 8 hyperlinks | in TODO |
 | [173](https://github.com/Morantron/tmux-fingers/issues/173) | Work outside tmux | no: built on tmux throughout |
-| [172](https://github.com/Morantron/tmux-fingers/issues/172) | Copy the line | in TODO |
+| [172](https://github.com/Morantron/tmux-fingers/issues/172) | Copy the line | done in 2.9.0 |
 | [169](https://github.com/Morantron/tmux-fingers/issues/169) | Candidate menu | in TODO, as a search in fzf |
-| [142](https://github.com/Morantron/tmux-fingers/issues/142) | Jump misses | fixed in 2.8.0 for an empty top line |
-| [141](https://github.com/Morantron/tmux-fingers/issues/141) | Help on `?` | in TODO |
+| [142](https://github.com/Morantron/tmux-fingers/issues/142) | Jump misses | fixed in 2.8.0, and `:jump:` in 2.9.0 |
+| [141](https://github.com/Morantron/tmux-fingers/issues/141) | Help on `?` | done in 2.9.0 |
 
 ## Upstream branches
 
@@ -50,9 +50,9 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 | xuyangy | `82852e86` | Hide the typed part of a hint | in TODO |
 | xuyangy | `05715cde` | 256 colors and more styles | in TODO |
 | noamsto | `46630a5c` and on | OSC 8 links over wrapped rows | in TODO |
-| twio142 | `03f26ac6` | All bindings in one tmux call | in TODO |
+| twio142 | `03f26ac6` | All bindings in one tmux call | in 2.9.0, rewritten |
 | joonhyungkimweb | `2c379000` | Draw screen rows, not joined lines | no: loses matches over wraps |
-| joonhyungkimweb | `78b0825a` | Keep the copy-mode scroll position | in TODO |
+| joonhyungkimweb | `78b0825a` | Keep the copy-mode scroll position | in 2.9.0, rewritten |
 | hvalec427 | `89c99735` | Mnemonic hints | in TODO |
 | sabrehagen | `97acc8d7` | Download the binary of this version | see the wizard item in TODO |
 | anhpt379 | `d31d5abe` | Own alphabet | PR 188 covers it |

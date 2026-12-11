@@ -59,6 +59,7 @@ jobs:
         asset_content_type: binary/octet-stream
   dist_homebrew:
     name: Bump Homebrew formula
+    if: github.repository == 'Morantron/tmux-fingers'
     runs-on: ubuntu-latest
     steps:
       - uses: mislav/bump-homebrew-formula-action@v2

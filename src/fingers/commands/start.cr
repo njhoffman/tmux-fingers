@@ -3,6 +3,8 @@ require "./base"
 require "../hinter"
 require "../view"
 require "../state"
+require "../saved_state"
+require "../screen_position"
 require "../input_socket"
 require "../../tmux"
 
@@ -26,9 +28,7 @@ module Fingers::Commands
   end
 
   class Start < Cling::Command
-    @original_options : Hash(String, String) = {} of String => String
-    @session_key_table : String | Nil
-    @swapped : Bool = false
+    @saved : SavedState | Nil
     @fingers_window : Tmux::Window | Nil
     @last_pane_id : String | Nil
     @mode : String = "default"
@@ -83,6 +83,8 @@ module Fingers::Commands
     end
 
     def run(arguments, options) : Nil
+      replace_running
+
       @mode = options.get("mode").as_s
       parse_pane_target_format!(arguments.get("pane_id").as_s)
 
@@ -110,6 +112,7 @@ module Fingers::Commands
         show_hints
 
         if Fingers.config.benchmark_mode
+          saved.delete
           exit(0)
         end
 
@@ -155,37 +158,42 @@ module Fingers::Commands
       # session's own prefix would become everybody's. The pane comes last, as
       # tmux stops there when there is no last pane.
       lines = tmux.exec(
-        "show -gqv prefix \\; show -gqv prefix2 \\; show -qv key-table \\; display-message -t '{last}' -p '\#{pane_id}'"
+        "show -gqv prefix \\; show -gqv prefix2 \\; display-message -p '\#{start_time}' \\; show -qv key-table \\; display-message -t '{last}' -p '\#{pane_id}'"
       ).lines
 
-      @original_options["prefix"] = lines[0] if lines[0]?
-      @original_options["prefix2"] = lines[1] if lines[1]?
-
-      rest = lines.skip(2).reject(&.empty?)
+      rest = lines.skip(3).reject(&.empty?)
       @last_pane_id = rest.find(&.starts_with?("%"))
       key_table = rest.find { |line| !line.starts_with?("%") }
 
       # "fingers" is what a killed run left behind
-      @session_key_table = key_table unless key_table == "fingers"
+      key_table = nil if key_table == "fingers"
+
+      @saved = SavedState.new(lines[2]? || "", lines[0]?.try(&.presence), lines[1]?.try(&.presence), key_table)
     end
 
-    private def restore_options
-      @original_options.each do |option, value|
-        tmux.set_global_option(option, value)
+    # Fingers mode takes over the keys of everybody on the server, so there can
+    # only be one: the newest. A killed one is cleaned up after.
+    private def replace_running
+      return unless running = SavedState.load
+
+      if running.running?
+        begin
+          input_socket.send_message("exit")
+          100.times do
+            break unless running.running?
+            sleep 10.milliseconds
+          end
+        rescue IO::Error | Socket::Error
+          # it is on its way out, or not a tmux-fingers any more
+        end
       end
-    end
 
-    private def restore_last_key_table
-      tmux.restore_key_table(@session_key_table)
+      SavedState.recover(tmux)
     end
 
     private def restore_last_pane
       tmux.select_pane(@last_pane_id) if @last_pane_id
       select_active_pane
-    end
-
-    private def options_to_preserve
-      %w[prefix prefix2]
     end
 
     private def parse_pane_target_format!(pane_target_format)
@@ -220,8 +228,10 @@ module Fingers::Commands
     end
 
     private def swap_in_fingers_pane
+      saved.fingers_pane = fingers_window.pane_id
+      saved.target_pane = target_pane.pane_id
+      saved.save
       tmux.swap_panes(fingers_window.pane_id, target_pane.pane_id)
-      @swapped = true
     end
 
     private def handle_input
@@ -248,7 +258,8 @@ module Fingers::Commands
         modifier: state.modifier,
         match: state.result,
         original_pane: active_pane,
-        offset: match ? match.not_nil!.offset : nil,
+        offset: match ? screen_offset(match.offset) : nil,
+        line: match ? pane_contents[match.offset[0]] : nil,
         mode: mode,
         main_action: @main_action,
         ctrl_action: @ctrl_action,
@@ -263,6 +274,13 @@ module Fingers::Commands
       tmux.display_message("#[bg=red,fg=white,bold][tmux-fingers]#[bg=red,fg=black,nobold] #{Tmux.escape_format(e.message || "")}".ljust(target_pane.pane_width * 2, ' '), 3000)
     end
 
+    # Jumping needs the place on the screen, where long lines are wrapped
+    private def screen_offset(offset)
+      return offset if mode == "jump"
+
+      ScreenPosition.locate(pane_contents, offset[0], offset[1], target_pane.pane_width)
+    end
+
     private def select_active_pane
       tmux.select_pane(active_pane.pane_id)
     end
@@ -275,14 +293,30 @@ module Fingers::Commands
     end
 
     private def teardown
-      if window = @fingers_window
-        tmux.swap_panes(window.pane_id, target_pane.pane_id) if @swapped
-        tmux.kill_pane(window.pane_id)
-      end
+      # rendering can fail before the panes are swapped
+      saved.fingers_pane ||= @fingers_window.try(&.pane_id)
 
+      saved.restore_panes(tmux)
       restore_last_pane
-      restore_last_key_table
-      restore_options
+      saved.restore_keys(tmux)
+      saved.delete
+
+      restore_scroll_position
+    end
+
+    # Swapping a zoomed pane can scroll its copy mode
+    private def restore_scroll_position
+      return unless target_pane.window_zoomed_flag && mode != "jump"
+      return unless position = target_pane.scroll_position
+
+      pane = tmux.find_pane_by_id(target_pane.pane_id)
+      return if pane.nil? || !pane.pane_in_mode || pane.scroll_position == position
+
+      tmux.exec("send-keys -t #{pane.pane_id} -X goto-line #{position}")
+    end
+
+    private def saved : SavedState
+      @saved.not_nil!
     end
 
     private getter target_pane : Tmux::Pane do
@@ -336,11 +370,17 @@ module Fingers::Commands
         original_pane: target_pane,
         tmux: tmux,
         mode: mode,
+        actions: {
+          "main"  => @main_action || Fingers.config.main_action,
+          "shift" => @shift_action || Fingers.config.shift_action,
+          "ctrl"  => @ctrl_action || Fingers.config.ctrl_action,
+          "alt"   => @alt_action || Fingers.config.alt_action,
+        },
       )
     end
 
     private getter tmux : Tmux do
-      Tmux.new("3.3a")
+      Tmux.new(Fingers.config.tmux_version.presence || "3.3a")
     end
 
     private def should_notify?

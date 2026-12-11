@@ -32,4 +32,9 @@ describe Tmux do
   it "escapes formats and strftime sequences" do
     Tmux.escape_format("\#{pane_id} \#(date) 100%H").should eq "#\#{pane_id} \#\#(date) 100%%H"
   end
+
+  it "shortens the commands of bindings" do
+    Tmux.readable_command("run-shell -b \"\#{@fingers-cli} send-input exit; ~/bin/x.sh -a\"").should eq "~/bin/x.sh -a"
+    Tmux.readable_command("copy-mode").should eq "copy-mode"
+  end
 end

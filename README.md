@@ -35,6 +35,8 @@ While in **[fingers]** mode, you can use the following shortcuts:
 * <kbd>SHIFT</kbd> + <kbd>a</kbd>-<kbd>z</kbd>: copies selected match to the clipboard and triggers [@fingers-shift-action](#fingers-shift-action). By default it triggers `:paste:` action, which automatically pastes selected matches.
 * <kbd>ALT</kbd> + <kbd>a</kbd>-<kbd>z</kbd>: copies selected match to the clipboard and triggers [@fingers-alt-action](#fingers-alt-action). There is no default, configurable by the user.
 * <kbd>TAB</kbd>: toggle multi mode. First press enters multi mode, which allows to select multiple matches. Second press will exit with the selected matches copied to the clipboard.
+* <kbd>BACKSPACE</kbd>: take back a letter of a hint
+* <kbd>?</kbd>: list these keys
 * <kbd>q</kbd>, <kbd>ESC</kbd> or <kbd>CTRL</kbd> + <kbd>c</kbd>: exit **[fingers]** mode
 
 # Requirements
@@ -169,6 +171,7 @@ This command will also receive the following:
 
   * `MODIFIER`: environment variable set to `ctrl`, `alt`, or `shift` specififying which modifier was used when selecting the match.
   * `HINT`: environment variable the selected letter hint itself ( ex: `q`, `as`, etc... ).
+  * `PANE_ID`: environment variable with the id of the pane the match is in ( ex: `%3` ).
   * `stdin`: the match.
 
 You can also use the following special values:
@@ -177,6 +180,7 @@ You can also use the following special values:
 * `:copy:` Uses built-in system clipboard integration to copy the match.
 * `:open:` Uses built-in open file integration to open the file ( opens URLs in default browser, files in OS file navigator, etc ).
 * `:jump:` Enter copy mode with the cursor on the match.
+* `:copy-line:` Copy the whole line the match is in.
 
 ## @fingers-ctrl-action
 

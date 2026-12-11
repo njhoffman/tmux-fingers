@@ -42,23 +42,17 @@ class Tmux
     end
 
     def exec(cmd)
-      ch = Channel(String).new
-
-      spawn do
-        output = ""
-        while line = @sh.output.read_line
-          break if line == "cmd-end"
-
-          output += "#{line}\n"
-        end
-
-        ch.send(output)
-      end
-
       @sh.input.print("#{cmd}; echo cmd-end\n")
       @sh.input.flush
-      output = ch.receive
-      output
+
+      output = String::Builder.new
+      while line = @sh.output.gets
+        return output.to_s if line == "cmd-end"
+
+        output << line << "\n"
+      end
+
+      raise IO::EOFError.new("the shell that runs tmux commands is gone")
     end
   end
 
@@ -231,6 +225,26 @@ class Tmux
   # Text as it is, for commands that expand formats and strftime sequences
   def self.escape_format(text : String)
     text.gsub("#", "##").gsub("%", "%%")
+  end
+
+  # A binding's command without what it takes to leave fingers mode and run it
+  def self.readable_command(command : String) : String
+    command.sub(/^run-shell (-b )?/, "").strip('"').sub(/^.*send-input exit; */, "").strip
+  end
+
+  # The keys of the fingers table that do not go to tmux-fingers itself, with
+  # what they run
+  def other_fingers_keys(cli : String) : Array(Tuple(String, String))
+    exec("list-keys -T fingers").lines.compact_map do |line|
+      next if line.includes?("#{cli} send-input") || line.includes?("#{Process.quote(cli)} send-input")
+
+      match = line.match(/^bind-key\s+(?:-r\s+)?-T\s+fingers\s+(?<key>\S+)\s+(?<command>.*)$/)
+      {match["key"].lchop('\\'), Tmux.readable_command(match["command"])} if match
+    end
+  end
+
+  def server_start : String
+    exec("display-message -p '\#{start_time}'").chomp
   end
 
   def disable_prefix

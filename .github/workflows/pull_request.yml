@@ -2,7 +2,7 @@ name: Pull Request
 
 on:
   push:
-    branches: ['develop', 'master']
+    branches: ['develop', 'master', 'njhoffman']
   pull_request:
   workflow_dispatch:
 
@@ -42,7 +42,15 @@ jobs:
       - name: Run tests
         run: crystal spec
 
+      - name: Run end-to-end checks
+        run: |
+          sudo /opt/use-tmux.sh 3.6a
+          shards build
+          spec/e2e/run.sh
+
   benchmark:
+    # compares with upstream's develop
+    if: github.repository == 'Morantron/tmux-fingers'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

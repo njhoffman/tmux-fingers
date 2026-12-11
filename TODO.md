@@ -22,9 +22,9 @@ Categories: bug feature refactor docs test chore perf
   Either publish the fork's own binaries and download the one for `shard.yml`'s version, or only offer to build from
   source (recommended: no release pipeline to keep up).
 - [ ] **A GitHub release of the fork runs upstream's pipeline.** (p2) [chore] (added 2026-12-11) **Decision**, with the
-  item above. `.github/workflows/deployment.yml` would try to bump `morantron/homebrew-tmux-fingers`, and uses retired
+  item above. It builds binaries but no longer tries to bump upstream's Homebrew formula; it uses retired
   actions (`upload-release-asset@v1.0.1`). `dev/release.cr` assumes a `develop` branch and unprefixed tags.
-- [ ] **CI does not run on the fork's branch.** (p2) [chore] (added 2026-12-11) `pull_request.yml` runs on pushes to
+- [x] **CI does not run on the fork's branch.** (p2) [chore] (added 2026-12-11) (done 2026-12-11 07:38) `pull_request.yml` runs on pushes to
   `develop` and `master` only; `njhoffman` is neither. Add it, and the end-to-end checks, over the tmux versions
   `spec/install-tmux-versions.sh` builds.
 - [ ] **Offer the fixes upstream.** (p2) [chore] (added 2026-12-11) **Decision.** The 2.8.0 fixes apply to upstream too,
@@ -34,37 +34,37 @@ Categories: bug feature refactor docs test chore perf
 
 ## 2. Reliability
 
-- [ ] **`:jump:` misses on wrapped lines and repeated matches.** (p1) [bug] (added 2026-12-11) Found by reading, not yet
+- [x] **`:jump:` misses on wrapped lines and repeated matches.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 07:38) Found by reading, not yet
   reproduced. Outside jump mode `start.cr` captures with `-J`, so a target's line index counts joined lines while the
   cursor moves over screen rows; and repeats share a hint whose target is the last one. The live config binds it
   to alt-hint. Convert joined offsets to rows with `CharWidth` and the pane width.
-- [ ] **A dead helper shell hangs fingers for good.** (p2) [bug] (added 2026-12-11) `Tmux::Shell#exec` reads in a fiber;
+- [x] **A dead helper shell hangs fingers for good.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 07:38) `Tmux::Shell#exec` reads in a fiber;
   at end of file `read_line` raises there and the main fiber waits on the channel forever, so teardown never runs.
   Send the error through the channel.
-- [ ] **SIGKILL still loses the prefix and the pane.** (p2) [bug] (added 2026-12-11) Since 2.8.0 a key gets the keyboard
+- [x] **SIGKILL still loses the prefix and the pane.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 07:38) Since 2.8.0 a key gets the keyboard
   back, but the prefix stays `None` and the pane stays in the `[fingers]` window. Save both to a file at start and let
   `send-input` (or the next start) restore them. Upstream #186.
-- [ ] **Two fingers at once fight over the socket and the prefix.** (p2) [bug] (added 2026-12-11) A second client or
+- [x] **Two fingers at once fight over the socket and the prefix.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 07:38) A second client or
   session that starts fingers unlinks the first one's socket and records the prefix as `None`. Refuse the second start,
   or name the socket per client.
-- [ ] **One bad option silently disables everything.** (p2) [bug] (added 2026-12-11) `load-config` prints to nowhere and
+- [x] **One bad option silently disables everything.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 07:38) `load-config` prints to nowhere and
   exits before binding keys (upstream #179, where it looked like a dead plugin). Show it with `display-message`, and
   skip only the bad option.
-- [ ] **Patterns are only checked one by one.** (p2) [bug] (added 2026-12-11) Two valid patterns can fail once joined
+- [x] **Patterns are only checked one by one.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 07:38) Two valid patterns can fail once joined
   with `|`, which shows up in the log when fingers starts. Compile the joined pattern in `load-config` too.
-- [ ] **`:open:` breaks on quotes and spaces.** (p2) [bug] (added 2026-12-11) The match goes through
+- [x] **`:open:` breaks on quotes and spaces.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 07:38) The match goes through
   `xargs xdg-open`, which splits on spaces and rejects a lone quote. Pass it as an argument. (The live config has its
   own ctrl action.)
-- [ ] **State directories pile up.** (p2) [bug] (added 2026-12-11) One `~/.local/state/tmux-fingers/tmux-PID` per tmux
+- [x] **State directories pile up.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 07:38) One `~/.local/state/tmux-fingers/tmux-PID` per tmux
   server, never removed (10 here, 9 of dead servers), and a reused PID picks up an old config. Delete those of dead
   servers in `load-config`.
-- [ ] **A zoomed pane in copy mode loses its scroll position.** (p2) [bug] (added 2026-12-11) Reported and fixed in
-  joonhyungkimweb 78b0825a; not reproduced here.
-- [ ] **start assumes tmux 3.3a.** (p3) [bug] (added 2026-12-11) `Tmux.new("3.3a")` is hard-coded, so on 3.0, which the
+- [ ] **Check that a zoomed pane keeps its copy-mode scroll.** (p3) [test] (added 2026-12-11) 2.9.0 scrolls it back (after
+  joonhyungkimweb 78b0825a), but nothing tests it: the problem was never reproduced here.
+- [x] **start assumes tmux 3.3a.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 07:38) `Tmux.new("3.3a")` is hard-coded, so on 3.0, which the
   README supports, `swap-pane -Z` is used anyway. `config.tmux_version` has the real one.
-- [ ] **Paths with spaces break the plugin.** (p3) [bug] (added 2026-12-11) `tmux-fingers.tmux`, `install-wizard.sh` and
+- [x] **Paths with spaces break the plugin.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 07:38) `tmux-fingers.tmux`, `install-wizard.sh` and
   the bindings in `load_config.cr` leave the directory unquoted; shellcheck lists them.
-- [ ] **`~` in an action is not expanded.** (p3) [bug] (added 2026-12-11) Promised in upstream #162; the action runs
+- [x] **`~` in an action is not expanded.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 07:38) Promised in upstream #162; the action runs
   without a shell. Expand a leading `~/`.
 - [x] **Cancelling could run the action with nothing picked.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 07:22)
   Escape after the first letter of a two-letter hint, or q with picks in multi mode, ran the action on an empty match:
@@ -106,21 +106,21 @@ Categories: bug feature refactor docs test chore perf
   at all. `config.patterns` already holds both by name. Proposal: a key in fingers mode opens a menu of the patterns
   with their state, and toggling one redraws the hints. Open: whether it lasts until the next reload, per
   session, or for good.
-- [ ] **`?` shows the keys, like which-key.** (p2) [feature] (added 2026-12-11) In fingers mode, a list of the keys that
+- [x] **`?` shows the keys, like which-key.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:38) In fingers mode, a list of the keys that
   are not hints: Tab, q/Escape/C-c, Space, and what ctrl, shift and alt do with a hint, with their configured actions.
   The key is bound, and `toggle-help` does nothing since the 2.0 rewrite (upstream #141). Any key closes it.
   Build the list from the bindings so that it cannot go stale.
 - [ ] **Hint OSC 8 hyperlinks.** (p2) [feature] (added 2026-12-11) Upstream #182, PR 184. The newest version is noamsto's
   `feat/1-hint-osc-8-hyperlinks-across-hard-wrappe`, which also follows links over wrapped rows. Touches `hinter.cr`
   where `hint-position before` does, so expect to merge by hand.
-- [ ] **Copy the whole line.** (p2) [feature] (added 2026-12-11) Upstream #172: a `:copy-line:` action. `Target` already
+- [x] **Copy the whole line.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:38) Upstream #172: a `:copy-line:` action. `Target` already
   has the line index.
-- [ ] **Give PANE_ID to actions.** (p2) [feature] (added 2026-12-11) Upstream PR 189, two lines. `copy-push.sh` already
+- [x] **Give PANE_ID to actions.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:38) Upstream PR 189, two lines. `copy-push.sh` already
   takes a pane.
 - [ ] **Put the easiest letters first.** (p2) [feature] (added 2026-12-11) **Decision**: it changes which letters show up.
   Hints are taken from the end of the alphabet, so two matches get `y` and `b`, the hardest. Upstream PR 188 fixes it
   and adds `@fingers-alphabet-override`.
-- [ ] **A mistyped letter leaves an empty screen.** (p2) [feature] (added 2026-12-11) A letter that starts no hint hides
+- [x] **A mistyped letter leaves an empty screen.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:38) A letter that starts no hint hides
   them all and nothing but Escape works. Ignore it, and let Backspace take back the last letter.
 - [ ] **Draw hints in a floating pane.** (p3) [feature] (added 2026-12-11) Upstream's `floating-panes-support` replaces
   the pane swap, and with it every stranded-pane bug. It needs a tmux fork's `new-pane`; check whether the local
@@ -133,7 +133,7 @@ Categories: bug feature refactor docs test chore perf
 
 ## 4. Speed
 
-- [ ] **load-config starts about 90 tmux processes.** (p2) [perf] (added 2026-12-11) One per key, plus one per option,
+- [x] **load-config starts about 90 tmux processes.** (p2) [perf] (added 2026-12-11) (done 2026-12-11 07:38) One per key, plus one per option,
   twice. twio142 03f26ac6 writes them to a file and sources it once; 0.99 s here (`just bench`, 2.8.0).
 - [ ] **start makes a dozen tmux calls in a row.** (p3) [perf] (added 2026-12-11) xuyangy bbe92e92 batches them. The
   listening part of that commit is in 2.8.0.
@@ -145,7 +145,7 @@ Categories: bug feature refactor docs test chore perf
 
 ## 5. Tests and cleanup
 
-- [ ] **Hinter specs assert nothing.** (p2) [test] (added 2026-12-11) The four older cases in `hinter_spec.cr` only check
+- [x] **Hinter specs assert nothing.** (p2) [test] (added 2026-12-11) (done 2026-12-11 07:38) The four older cases in `hinter_spec.cr` only check
   that nothing raises, and two never call `run`.
 - [ ] **Run the end-to-end checks on older tmux.** (p3) [test] (added 2026-12-11) They use the installed one. The README
   promises 3.0.

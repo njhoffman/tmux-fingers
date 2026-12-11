@@ -1,6 +1,7 @@
 require "./base"
 require "cling"
 require "../input_socket"
+require "../saved_state"
 require "../../tmux"
 
 module Fingers::Commands
@@ -24,10 +25,9 @@ module Fingers::Commands
     # swallowed: give the keyboard back.
     private def leave_fingers_mode
       tmux = Tmux.new("3.3a")
-      stuck = tmux.exec("show -qv key-table").chomp == "fingers"
-      tmux.restore_key_table(nil)
+      return if SavedState.recover(tmux)
 
-      tmux.display_message("[tmux-fingers] not running any more: reload your tmux.conf to get the prefix key back", 5000) if stuck
+      tmux.restore_key_table(nil) if tmux.exec("show -qv key-table").chomp == "fingers"
     end
   end
 end

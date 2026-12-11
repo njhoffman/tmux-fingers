@@ -9,13 +9,13 @@ elif [[ -f "$CURRENT_DIR/bin/tmux-fingers" ]]; then
 fi
 
 if [[ -z "$FINGERS_BINARY" ]]; then
-  tmux run-shell -b "bash $CURRENT_DIR/install-wizard.sh"
+  tmux run-shell -b "bash '$CURRENT_DIR/install-wizard.sh'"
   exit 0
 fi
 
-CURRENT_FINGERS_VERSION="$($FINGERS_BINARY version)"
+CURRENT_FINGERS_VERSION="$("$FINGERS_BINARY" version)"
 
-pushd $CURRENT_DIR &> /dev/null
+pushd "$CURRENT_DIR" &> /dev/null
 CURRENT_GIT_VERSION=$(cat shard.yml | grep "^version" | cut -f2 -d':' | sed "s/ //g")
 popd &> /dev/null
 
@@ -31,7 +31,7 @@ function version_gt() {
 # been updated by other means that is fine, since git repo is only needed for
 # updates through tpm.
 if [ "$SKIP_WIZARD" = "0" ] && version_gt "$CURRENT_GIT_VERSION" "$CURRENT_FINGERS_VERSION"; then
-  tmux run-shell -b "FINGERS_UPDATE=1 bash $CURRENT_DIR/install-wizard.sh"
+  tmux run-shell -b "FINGERS_UPDATE=1 bash '$CURRENT_DIR/install-wizard.sh'"
 
   if [[ "$?" != "0" ]]; then
     echo "Something went wrong while updating tmux-fingers. Please try again."
@@ -47,5 +47,5 @@ else
   FINGERS_TERM="$TERM"
 fi
 
-tmux run "TERM=$FINGERS_TERM $FINGERS_BINARY load-config"
+tmux run "TERM=$FINGERS_TERM '$FINGERS_BINARY' load-config"
 exit $?

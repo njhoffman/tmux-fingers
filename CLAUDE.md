@@ -44,8 +44,8 @@ Between 3 and 4 the user's real pane is hidden and their keyboard is ours, so
 
 - `@fingers-*` options are classes made by macros (`src/fingers/options.cr`,
   `options/macros.cr`); defining one adds the property to `Config`. Unknown or
-  invalid options make `load-config` exit without binding anything, so an
-  option here must also exist in whatever binary is installed.
+  invalid options are reported and skipped (before 2.9.0, and upstream: nothing
+  is bound at all).
 - Outside jump mode the pane is captured with `-J`: a line of input is a joined
   line, not a screen row.
 - tmux's `display-message` expands `#{}`, `#()` (it runs commands) and `%`:

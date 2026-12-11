@@ -83,6 +83,29 @@ pkill -KILL -f "^$E2E_ROOT/bin/tmux-fingers start $E2E_PANE"
 # the first one may only close the "returned 137" view tmux opens
 press Escape Escape
 check "a key gets out after SIGKILL" wait_for not_in_fingers
+check "a key puts the pane back after SIGKILL" wait_for fingers_window_gone
+check_eq "a key restores the prefix after SIGKILL" C-a "$(inner show -gv prefix)"
+
+e2e_start "$few"
+window="$(inner display-message -p -t "$E2E_PANE" '#{window_id}')"
+enter_fingers
+pkill -KILL -f "^$E2E_ROOT/bin/tmux-fingers start $E2E_PANE"
+sleep 0.3
+enter_fingers
+press q q
+check "starting again cleans up after SIGKILL" restored
+check_eq "starting again puts the pane back" "$window" "$(inner display-message -p -t "$E2E_PANE" '#{window_id}')"
+check_eq "starting again restores the prefix" C-a "$(inner show -gv prefix)"
+
+# A second start replaces the first
+e2e_start "$few"
+enter_fingers
+inner run-shell -b "$E2E_ROOT/bin/tmux-fingers start $E2E_PANE >> $E2E_TMP/log 2>&1"
+sleep 1
+check "a second start leaves one fingers window" eval '[[ "$(inner list-windows -a -F "#{window_name}" | grep -cF "[fingers]")" == 1 ]]'
+press Escape
+check "a second start can be left" restored
+check_eq "a second start keeps the prefix" C-a "$(inner show -gv prefix)"
 
 # Jump mode: the cursor lands on the match after a blank first line (#142)
 blank="$E2E_TMP/blank.txt"
@@ -106,6 +129,90 @@ enter_fingers --patterns ip
 hint="$(screen | sed -n 's/^and \(.\)0\.11.*/\1/p')"
 press "$hint"
 check "the action runs when the pane's directory is gone" wait_for ran
+
+# :jump: lands on a match after and inside wrapped lines
+wrapped="$E2E_TMP/wrapped.txt"
+{ printf 'x%.0s' {1..170}; printf '\nab 10.11.12.13\n'; } > "$wrapped"
+e2e_start "$wrapped" @fingers-main-action :jump:
+enter_fingers --patterns ip
+hint="$(screen | sed -n 's/^ab \(.\)0\.11.*/\1/p')"
+press "$hint"
+restored
+sleep 0.3
+check_eq ":jump: lands below wrapped lines" 3,3 "$(inner display-message -p -t "$E2E_PANE" '#{copy_cursor_x},#{copy_cursor_y}')"
+
+{ printf 'x%.0s' {1..100}; printf ' 10.11.12.13\n'; } > "$wrapped"
+e2e_start "$wrapped" @fingers-main-action :jump:
+enter_fingers --patterns ip
+hint="$(screen | sed -n 's/^x* \(.\)0\.11.*/\1/p')"
+press "$hint"
+restored
+sleep 0.3
+check_eq ":jump: lands inside a wrapped line" 21,1 "$(inner display-message -p -t "$E2E_PANE" '#{copy_cursor_x},#{copy_cursor_y}')"
+
+# Wrong letters, Backspace, help
+e2e_start "$many" @fingers-keyboard-layout qwerty-homerow
+enter_fingers
+before="$(screen)"
+letter="$(first_letter)"
+press x
+check_eq "a letter that starts no hint is ignored" "$before" "$(screen)"
+press "$letter"
+check "a letter hides the other hints" eval '[[ "$(screen)" != "$before" ]]'
+press BSpace
+check_eq "Backspace takes the letter back" "$before" "$(screen)"
+press '?'
+check "? shows the keys" eval 'screen | grep -q "pick several"'
+press q
+check_eq "a key closes the help" "$before" "$(screen)"
+check "closing the help does not leave" in_fingers
+press q
+check "q leaves after the help" restored
+
+# Actions
+e2e_start "$few" @fingers-main-action :copy-line:
+enter_fingers --patterns ip
+hint="$(screen | sed -n 's/^and \(.\)0\.11.*/\1/p')"
+press "$hint"
+restored
+check_eq ":copy-line: copies the line" "and 10.11.12.13 there" "$(inner save-buffer -)"
+
+mkdir -p "$E2E_TMP/bin"
+cat > "$E2E_TMP/bin/xdg-open" <<OPEN
+#!/bin/sh
+printf '%s|' "\$@" "\$PANE_ID" > "$E2E_TMP/opened"
+OPEN
+chmod +x "$E2E_TMP/bin/xdg-open"
+printf "go it's a b now\n" > "$E2E_TMP/quote.txt"
+PATH="$E2E_TMP/bin:$PATH" e2e_start "$E2E_TMP/quote.txt" @fingers-main-action :open: @fingers-pattern-q "it's a b"
+enter_fingers --patterns q
+hint="$(screen | sed -n "s/^go \\(.\\)t's.*/\\1/p")"
+press "$hint"
+wait_for test -e "$E2E_TMP/opened"
+check_eq ":open: passes quotes and spaces, and the pane" "it's a b|$E2E_PANE|" "$(cat "$E2E_TMP/opened" 2> /dev/null)"
+
+# Config
+old="$XDG_STATE_HOME/tmux-fingers/tmux-99999999"
+mkdir -p "$old"
+e2e_start "$few" @fingers-hint-position middle @fingers-pattern-good 'there' @fingers-pattern-bad '('
+check "state of servers that ended is removed" eval '[[ ! -e "$old" ]]'
+check "a bad option does not stop the keys" eval 'inner list-keys -T prefix | grep -q "tmux-fingers start"'
+enter_fingers --patterns good
+check "a bad option does not stop the patterns" eval 'screen | grep -q "10.11.12.13 [a-z]here"'
+press Escape
+
+spaced="$E2E_TMP/with a space"
+mkdir -p "$spaced/bin"
+cp "$E2E_ROOT/bin/tmux-fingers" "$spaced/bin/"
+cp "$E2E_ROOT/shard.yml" "$E2E_ROOT/tmux-fingers.tmux" "$spaced/"
+e2e_start "$few"
+inner unbind -a -T fingers
+inner run-shell "'$spaced/tmux-fingers.tmux'"
+outer send-keys C-a F
+check "it starts from a directory with a space" wait_for in_fingers
+sleep 0.3
+press Escape
+check "its keys work from a directory with a space" restored
 
 # Notification
 e2e_start "$few" @fingers-show-copied-notification 1
