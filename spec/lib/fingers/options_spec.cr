@@ -11,4 +11,15 @@ describe Fingers::Options do
     Fingers::Options.alt_action.valid?(":jump:").should eq({true, "ok"})
     Fingers::Options.alt_action.valid?(":nope:")[0].should be_false
   end
+
+  it "ignores empty custom patterns" do
+    config = Fingers::Config.new(patterns: {} of String => String)
+    Fingers::Options.parse("pattern_0", "", config)
+    Fingers::Options.parse("pattern_1", "foo", config)
+    config.patterns.should eq({"1" => "foo"})
+  end
+
+  it "does not notify about copies by default" do
+    Fingers::Config.new.show_copied_notification.should be_false
+  end
 end

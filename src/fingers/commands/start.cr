@@ -27,7 +27,9 @@ module Fingers::Commands
 
   class Start < Cling::Command
     @original_options : Hash(String, String) = {} of String => String
-    @last_key_table : String = "root"
+    @session_key_table : String | Nil
+    @swapped : Bool = false
+    @fingers_window : Tmux::Window | Nil
     @last_pane_id : String | Nil
     @mode : String = "default"
     @pane_id : String = ""
@@ -97,15 +99,36 @@ module Fingers::Commands
 
       track_tmux_state
 
-      show_hints
+      # Listening before the keys are bound, so that a hint typed right away
+      # waits in the backlog instead of failing to connect.
+      input_socket.listen
+      exit_on_signals
 
-      if Fingers.config.benchmark_mode
-        exit(0)
+      # From here on the user's pane may be swapped out and their prefix off:
+      # whatever happens, put them back.
+      begin
+        show_hints
+
+        if Fingers.config.benchmark_mode
+          exit(0)
+        end
+
+        handle_input
+        process_result
+      ensure
+        teardown
       end
+    end
 
-      handle_input
-      process_result
-      teardown
+    # A signal ends fingers mode the way the exit keys do.
+    private def exit_on_signals
+      [Signal::INT, Signal::TERM, Signal::HUP].each do |signal|
+        signal.trap do
+          InputSocket.new.send_message("exit")
+        rescue e
+          Log.error { "Could not exit on signal: #{e.message}" }
+        end
+      end
     end
 
     private def patterns_from_options(pattern_names_option : String)
@@ -127,19 +150,17 @@ module Fingers::Commands
     end
 
     private def track_tmux_state
-      output = tmux.exec("display-message -t '{last}' -p '\#{pane_id};\#{client_key_table};\#{prefix};\#{prefix2}'").chomp
+      @last_pane_id = tmux.exec("display-message -t '{last}' -p '\#{pane_id}'").chomp.presence
 
-      last_pane_id, last_key_table, prefix, prefix2 = output.split(";")
+      # The global values, not \#{prefix}: they are restored globally, so a
+      # session's own prefix would become everybody's.
+      prefix, prefix2, key_table = tmux.show_options("show -gqv prefix", "show -gqv prefix2", "show -qv key-table")
 
-      @last_pane_id = last_pane_id
-      @last_key_table = if last_key_table.empty?
-                          "root"
-                        else
-                          last_key_table
-                        end
+      @original_options["prefix"] = prefix if prefix
+      @original_options["prefix2"] = prefix2 if prefix2
 
-      @original_options["prefix"] = prefix
-      @original_options["prefix2"] = prefix2
+      # "fingers" is what a killed run left behind
+      @session_key_table = key_table unless key_table == "fingers"
     end
 
     private def restore_options
@@ -149,11 +170,11 @@ module Fingers::Commands
     end
 
     private def restore_last_key_table
-      tmux.set_key_table(@last_key_table)
+      tmux.restore_key_table(@session_key_table)
     end
 
     private def restore_last_pane
-      tmux.select_pane(@last_pane_id)
+      tmux.select_pane(@last_pane_id) if @last_pane_id
       select_active_pane
     end
 
@@ -184,16 +205,22 @@ module Fingers::Commands
       # Swapping panes with -Z flag causes some issues with rendering panes
       # with tabs or double width characters
       if target_pane.window_zoomed_flag
-        tmux.swap_panes(fingers_window.pane_id, target_pane.pane_id)
+        swap_in_fingers_pane
         view.render
       else
         view.render
-        tmux.swap_panes(fingers_window.pane_id, target_pane.pane_id)
+        swap_in_fingers_pane
       end
     end
 
+    private def swap_in_fingers_pane
+      tmux.swap_panes(fingers_window.pane_id, target_pane.pane_id)
+      @swapped = true
+    end
+
     private def handle_input
-      input_socket = InputSocket.new
+      # rendering failed, there is nothing to pick from
+      return if state.exiting
 
       tmux.disable_prefix
       tmux.set_key_table "fingers"
@@ -205,7 +232,8 @@ module Fingers::Commands
     end
 
     private def process_result
-      return unless state.result
+      # Nothing was picked: running the action would hand it an empty match
+      return if state.result.empty?
 
       match = hinter.lookup(state.input)
 
@@ -222,11 +250,11 @@ module Fingers::Commands
         shift_action: @shift_action,
       ).run
 
-      tmux.display_message("Copied: #{state.result}", 1000) if should_notify?
+      tmux.display_message("Copied: #{Tmux.escape_format(state.result)}", 1000) if should_notify?
     rescue e
       Log.error { "Error processing result: #{e.message}" }
 
-      tmux.display_message("#[bg=red,fg=white,bold][tmux-fingers]#[bg=red,fg=black,nobold] #{e.message}".ljust(target_pane.pane_width * 2, ' '), 3000)
+      tmux.display_message("#[bg=red,fg=white,bold][tmux-fingers]#[bg=red,fg=black,nobold] #{Tmux.escape_format(e.message || "")}".ljust(target_pane.pane_width * 2, ' '), 3000)
     end
 
     private def select_active_pane
@@ -241,8 +269,10 @@ module Fingers::Commands
     end
 
     private def teardown
-      tmux.swap_panes(fingers_pane_id, target_pane.pane_id)
-      tmux.kill_pane(fingers_pane_id)
+      if window = @fingers_window
+        tmux.swap_panes(window.pane_id, target_pane.pane_id) if @swapped
+        tmux.kill_pane(window.pane_id)
+      end
 
       restore_last_pane
       restore_last_key_table
@@ -261,12 +291,12 @@ module Fingers::Commands
       @mode.not_nil!
     end
 
-    private getter fingers_window : Tmux::Window do
-      tmux.create_window("[fingers]", "cat", 80, 24)
+    private def fingers_window : Tmux::Window
+      @fingers_window ||= tmux.create_window("[fingers]", "cat", 80, 24)
     end
 
-    private getter fingers_pane_id : String do
-      fingers_window.pane_id
+    private getter input_socket : InputSocket do
+      InputSocket.new
     end
 
     private getter pane_printer : PanePrinter do
@@ -308,7 +338,7 @@ module Fingers::Commands
     end
 
     private def should_notify?
-      !state.result.empty? && Fingers.config.show_copied_notification == "1"
+      !state.result.empty? && Fingers.config.show_copied_notification
     end
   end
 end

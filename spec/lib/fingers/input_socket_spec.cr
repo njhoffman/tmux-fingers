@@ -4,7 +4,7 @@ require "../../../src/fingers/input_socket"
 describe Fingers::InputSocket do
   it "works" do
     spawn do
-      sleep 1
+      sleep 100.milliseconds
       sender = Fingers::InputSocket.new
       sender.send_message("hey")
     end

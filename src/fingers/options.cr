@@ -8,7 +8,7 @@ define_key_option :jump_key, "J"
 define_bool_option :use_system_clipboard, true
 define_bool_option :enable_bindings, true
 define_bool_option :benchmark_mode, false
-define_bool_option :show_copied_notification, true
+define_bool_option :show_copied_notification, false
 define_bool_option :skip_wizard, false
 
 define_enum_option :hint_position, %w(left right before), "left"

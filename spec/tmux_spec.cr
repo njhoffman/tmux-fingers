@@ -28,4 +28,8 @@ describe Tmux do
 
     result.should eq false
   end
+
+  it "escapes formats and strftime sequences" do
+    Tmux.escape_format("\#{pane_id} \#(date) 100%H").should eq "#\#{pane_id} \#\#(date) 100%%H"
+  end
 end

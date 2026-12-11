@@ -216,6 +216,28 @@ class Tmux
     exec(["switch-client", "-T", table].join(' '))
   end
 
+  # Undoes set_key_table. Without a table of its own the session goes back to
+  # following the global option.
+  def restore_key_table(table : String | Nil)
+    if table
+      exec(Process.quote(["set-option", "key-table", table]))
+    else
+      exec("set-option -u key-table")
+    end
+
+    exec(Process.quote(["switch-client", "-T", table || "root"]))
+  end
+
+  # The values printed by each of the show-options commands, nil when empty
+  def show_options(*commands : String) : Array(String | Nil)
+    commands.to_a.map { |command| exec(command).chomp.presence }
+  end
+
+  # Text as it is, for commands that expand formats and strftime sequences
+  def self.escape_format(text : String)
+    text.gsub("#", "##").gsub("%", "%%")
+  end
+
   def disable_prefix
     set_global_option("prefix", "None")
     set_global_option("prefix2", "None")

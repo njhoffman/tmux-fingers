@@ -9,12 +9,17 @@ module Fingers
       @path = path
     end
 
-    def on_input
-      remove_socket_file
+    # Starts accepting connections: messages sent before #on_input is called
+    # wait in the backlog.
+    def listen
+      server
+    end
 
+    def on_input(&)
       loop do
         socket = server.accept
         message = socket.gets
+        socket.close
 
         yield (message || "")
       end
@@ -34,11 +39,14 @@ module Fingers
     private getter :path
 
     def server
-      @server ||= UNIXServer.new(path)
+      @server ||= begin
+        remove_socket_file
+        UNIXServer.new(path)
+      end
     end
 
     def remove_socket_file
-      `rm -rf #{path}`
+      File.delete?(path)
     end
   end
 end
