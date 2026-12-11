@@ -31,7 +31,7 @@ module Fingers
         input: :pipe,
         output: :pipe,
         error: File.open(::Fingers::Dirs::ROOT / "action-stderr", "a"),
-        chdir: original_pane.pane_current_path.presence,
+        chdir: working_directory,
         env: action_env
       )
 
@@ -80,10 +80,25 @@ module Fingers
     def jump
       return nil if offset.nil?
 
-      `tmux copy-mode -t #{original_pane.pane_id}`
-      `tmux send-keys -t #{original_pane.pane_id} -X top-line`
-      `tmux send-keys -t #{original_pane.pane_id} -N #{offset.not_nil![0]} -X cursor-down`
-      `tmux send-keys -t #{original_pane.pane_id} -N #{offset.not_nil![1]} -X cursor-right`
+      pane_id = original_pane.pane_id
+      line, column = offset.not_nil!
+
+      `tmux copy-mode -t #{pane_id}`
+      `tmux send-keys -t #{pane_id} -X top-line`
+      `tmux send-keys -t #{pane_id} -N #{line} -X cursor-down` if line > 0
+
+      # cursor-down sticks to the end of the line when it starts at one, as on
+      # an empty top line, so move from wherever it landed. copy_cursor_x counts
+      # cells, while cursor-left and cursor-right move by characters.
+      # (from davidsierradz/tmux-fingers 5aa85f65)
+      current = `tmux display-message -p -t #{pane_id} '\#{copy_cursor_x}'`.strip.to_i? || 0
+      current = `tmux display-message -p -t #{pane_id} '\#{=#{current}:copy_cursor_line}'`.chomp.size if current > 0
+
+      if column > current
+        `tmux send-keys -t #{pane_id} -N #{column - current} -X cursor-right`
+      elsif column < current
+        `tmux send-keys -t #{pane_id} -N #{current - column} -X cursor-left`
+      end
 
       nil
     end
@@ -128,12 +143,14 @@ module Fingers
                                  end
                                elsif program_exists?("clip.exe")
                                  "clip.exe"
-                               elsif program_exists?("wl-copy")
+                               elsif program_exists?("wl-copy") && !x11_only?
                                  "wl-copy"
                                elsif program_exists?("xclip")
                                  "xclip -selection clipboard"
                                elsif program_exists?("xsel")
                                  "xsel -i --clipboard"
+                               elsif program_exists?("wl-copy")
+                                 "wl-copy"
                                elsif program_exists?("putclip")
                                  "putclip"
                                end
@@ -147,6 +164,19 @@ module Fingers
                                elsif program_exists?("open")
                                  "xargs open"
                                end
+    end
+
+    # An X session, where wl-copy may be installed but cannot work
+    private def x11_only?
+      ENV["DISPLAY"]?.presence && !ENV["WAYLAND_DISPLAY"]?.presence
+    end
+
+    # The pane's directory may have been deleted, or belong to a container
+    private def working_directory : String | Nil
+      path = original_pane.pane_current_path.presence
+      path if path && Dir.exists?(path)
+    rescue File::Error
+      nil
     end
 
     def program_exists?(program)
