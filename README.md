@@ -101,11 +101,13 @@ NOTE: for changes to take effect, you'll need to source again your `.tmux.conf` 
 * [@fingers-use-system-clipboard](#fingers-use-system-clipboard)
 * [@fingers-enable-bindings](#fingers-enable-bindings)
 * [@fingers-hyperlinks](#fingers-hyperlinks)
+* [@fingers-floating-pane](#fingers-floating-pane)
 
 Recipes:
 
 * [Start tmux-fingers without prefix](#start-tmux-fingers-without-prefix)
 * [Using only specific patterns](#using-only-specific-patterns)
+* [Jumping to any text](#jumping-to-any-text)
 * [Using arbitrary commands](#using-arbitrary-commands)
 * [Target adjacent panes](#target-adjacent-panes)
 
@@ -311,6 +313,13 @@ Hint hyperlinks (OSC 8): text whose link is not on the screen, as `ls --hyperlin
 picking it gives the link. `--patterns hyperlink` hints only these. A link wrapped over several rows is hinted on its
 first one.
 
+## @fingers-floating-pane
+
+`default: 0`
+
+Show the hints in a floating pane over the pane instead of swapping the two. The pane then never moves, whatever
+happens. Needs a tmux with `new-pane`; with others the option is reported and ignored.
+
 ## @fingers-enable-bindings
 
 `default: 1`
@@ -337,6 +346,8 @@ Arguments:
 Options:
         --mode              can be "jump" or "default" (default: default)
         --patterns          comma separated list of pattern names
+        --query             text to hint instead of the patterns, in upper or lower case
+        --query-option      tmux option that holds the --query
         --main-action       command to which the output will be piped
         --ctrl-action       command to which the output will be piped when holding CTRL key
         --alt-action        command to which the output will be piped when holding ALT key
@@ -381,6 +392,15 @@ bind g run -b "#{@fingers-cli} start #{pane_id} --patterns git-status,git-status
 # match custom pattern with prefix + y
 set -g @fingers-pattern-yolo "yolo.*"
 bind y run -b "#{@fingers-cli} start #{pane_id} --patterns yolo"
+```
+
+## Jumping to any text
+
+Type two characters that you see, then the hint next to them:
+
+```tmux
+bind -n M-s command-prompt -1 -p "jump 1/2:" "set -g @jump '%%'" \; \
+  command-prompt -1 -p "jump 2/2:" "set -ag @jump '%%' ; run -b '#{@fingers-cli} start #{pane_id} --mode jump --query-option @jump'"
 ```
 
 ## Using arbitrary commands

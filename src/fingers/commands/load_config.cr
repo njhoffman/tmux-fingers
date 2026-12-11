@@ -27,6 +27,7 @@ class Fingers::Commands::LoadConfig < Cling::Command
     errors = validate_options
     parse_tmux_conf
     errors.concat(drop_broken_patterns)
+    errors.concat(drop_floating_pane)
 
     save_config
     remove_old_state
@@ -51,6 +52,14 @@ class Fingers::Commands::LoadConfig < Cling::Command
     Fingers.reset_config
     config.save
     Fingers.reset_config
+  end
+
+  # Only new versions of tmux have floating panes
+  def drop_floating_pane : Array(String)
+    return [] of String if !config.floating_pane || `tmux list-commands -F '\#{command_list_name}' 2>&1`.lines.includes?("new-pane")
+
+    config.floating_pane = false
+    ["#{to_tmux_option("floating_pane")}: this tmux has no floating panes"]
   end
 
   # Patterns that are fine alone can still fail together, as they are used

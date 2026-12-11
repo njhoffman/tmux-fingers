@@ -82,6 +82,8 @@ ACTION
   inner set -g prefix C-a
   inner set -g @fingers-use-system-clipboard 0
   inner set -g @fingers-main-action "$E2E_TMP/action"
+  # shellcheck disable=SC2086 # several options and values
+  set -- ${E2E_OPTIONS:-} "$@"
   while (($# > 1)); do
     inner set -g "$1" "$2"
     shift 2
@@ -110,7 +112,8 @@ press() {
 }
 in_fingers() { [[ "$(inner list-clients -F '#{client_key_table}')" == fingers ]]; }
 not_in_fingers() { ! in_fingers; }
-fingers_window_gone() { ! inner list-windows -a -F '#{window_name}' | grep -qF '[fingers]'; }
+# a window, or with @fingers-floating-pane a pane
+fingers_window_gone() { ! inner list-panes -a -F '#{window_name} #{pane_title}' | grep -qF '[fingers]'; }
 # The pid of the start command that has the keyboard. Never look for it by name:
 # other runs of these checks have the same.
 running_pid() { sed -n 's/.*"pid":\([0-9]*\).*/\1/p' "$E2E_STATE/running.json" 2> /dev/null; }

@@ -9,6 +9,7 @@ define_bool_option :use_system_clipboard, true
 define_bool_option :enable_bindings, true
 define_bool_option :benchmark_mode, false
 define_bool_option :hyperlinks, true
+define_bool_option :floating_pane, false
 define_bool_option :show_copied_notification, false
 define_bool_option :skip_wizard, false
 

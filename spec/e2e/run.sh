@@ -110,7 +110,7 @@ check_eq "starting again restores the prefix" C-a prefix
 e2e_start "$few"
 enter_fingers
 start_fingers
-check "a second start leaves one fingers window" eval '[[ "$(inner list-windows -a -F "#{window_name}" | grep -cF "[fingers]")" == 1 ]]'
+check "a second start leaves one fingers window" eval '[[ "$(inner list-panes -a -F "#{window_name} #{pane_title}" | grep -cF "[fingers]")" == 1 ]]'
 press Escape
 check "a second start can be left" restored
 check_eq "a second start keeps the prefix" C-a prefix
@@ -339,6 +339,43 @@ if tmux_has 3.1; then
   check_eq "a zoomed pane keeps its scroll" "$scrolled" pane_format '#{scroll_position}'
   check_eq "a zoomed pane shows the same after" "$(head -20 <<< "$before")" top_rows
   check_eq "it stays zoomed" 1 pane_format '#{window_zoomed_flag}'
+fi
+
+# Any text
+e2e_start "$many" @fingers-main-action "$E2E_TMP/action"
+enter_fingers --query F21/A
+check "--query hints any text" has "^/tmp/[a-z]21/a /tmp/g21"
+check "--query hints nothing else" has "^/tmp/f20/a /tmp/g20"
+press Escape
+wait_for restored
+printf '%s\n' "price (a+b)*\$x 'q' #{z}" > "$E2E_TMP/odd.txt"
+e2e_start "$E2E_TMP/odd.txt"
+inner set -g @text "(a+b)*\$x 'q' #"
+enter_fingers --query-option @text
+check "--query-option takes any characters" has "^price [a-z]a+b"
+press "$(at 's/^price \([a-z]\)a+b.*/\1/p')"
+check_eq "--query gives the text" "(a+b)*\$x 'q' #" cat "$E2E_TMP/action-stdin"
+wait_for restored
+inner set -g @text ""
+inner run-shell "$E2E_ROOT/bin/tmux-fingers start $E2E_PANE --query-option @text"
+check "an empty query changes nothing" restored
+
+# Floating panes
+if inner list-commands -F '#{command_list_name}' | grep -qx new-pane; then
+  e2e_start "$few" @fingers-floating-pane 1
+  inner split-window -h -d -t "$E2E_PANE" cat
+  place="$(pane_format '#{window_id} #{pane_left},#{pane_top} #{pane_width}x#{pane_height}')"
+  enter_fingers --patterns ip
+  check "hints can float" eval '[[ "$(inner list-panes -F "#{pane_title} #{pane_floating_flag} #{pane_active}")" == *"[fingers] 1 1"* ]]'
+  check_eq "the pane below stays" "$place" pane_format '#{window_id} #{pane_left},#{pane_top} #{pane_width}x#{pane_height}'
+  press "$(at 's/^and \([a-z]\)0\.11.*/\1/p')"
+  check "a floating hint runs the main action" ran
+  check "and leaves" restored
+  check_eq "the pane is active again" 1 pane_format '#{pane_active}'
+else
+  e2e_start "$few" @fingers-floating-pane 1
+  enter_fingers --patterns ip
+  check "without floating panes the hints still show" has "^and [a-z]0.11"
 fi
 
 # Notification

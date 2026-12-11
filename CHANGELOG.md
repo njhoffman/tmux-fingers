@@ -6,6 +6,20 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-11
+
+### Added
+
+- `start --query TEXT` and `--query-option @OPTION` hint any text instead of the patterns. The README has a key that
+  jumps to two typed characters.
+- `@fingers-floating-pane`: the hints in a floating pane over the pane, which then never moves. Off by default; needs a
+  tmux with `new-pane`.
+
+### Changed
+
+- `just bench` times both versions in turn, so a busy machine no longer looks like a slower version, and times a whole
+  use. It no longer needs hyperfine and jq.
+
 ## [2.13.1] - 2026-12-11
 
 ### Changed

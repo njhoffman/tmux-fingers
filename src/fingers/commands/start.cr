@@ -57,6 +57,14 @@ module Fingers::Commands
                  description: "comma separated list of pattern names",
                  type: :single
 
+      add_option "query",
+                 description: "text to hint instead of the patterns, in upper or lower case",
+                 type: :single
+
+      add_option "query-option",
+                 description: "tmux option that holds the --query",
+                 type: :single
+
       add_option "main-action",
                  description: "command to which the output will be piped",
                  type: :single
@@ -101,6 +109,13 @@ module Fingers::Commands
       if options.has?("patterns")
         # asked for by name: whatever the session has turned off
         @patterns = PatternSet.new(patterns_from_options(options.get("patterns").as_s), PatternSet::MARK)
+        @session_id = ""
+      end
+
+      if query = query_from_options(options)
+        return if query.empty?
+
+        @patterns = PatternSet.new({"query" => "(?i:#{Regex.escape(query)})"}, PatternSet::MARK)
         @session_id = ""
       end
 
@@ -153,6 +168,14 @@ module Fingers::Commands
       end
 
       result
+    end
+
+    # A tmux option can hold text that a command line would have to quote
+    private def query_from_options(options) : String | Nil
+      return options.get("query").as_s if options.has?("query")
+      return unless options.has?("query-option")
+
+      tmux.exec(Process.quote(["show", "-gqv", options.get("query-option").as_s])).chomp
     end
 
     private def track_tmux_state
@@ -214,6 +237,8 @@ module Fingers::Commands
     end
 
     private def show_hints
+      return show_floating_hints if Fingers.config.floating_pane
+
       # It is very important to resize the window at this point to match the
       # dimensions of the target pane. Otherwise weird linejumping will occur
       # when we have wrapped lines.
@@ -232,6 +257,14 @@ module Fingers::Commands
         view.render
         swap_in_fingers_pane
       end
+    end
+
+    # The target pane stays where it is, so there is only the new one to remove
+    private def show_floating_hints
+      saved.fingers_pane = fingers_window.pane_id
+      saved.save
+      view.render
+      tmux.place_floating_pane(fingers_window.pane_id, target_pane)
     end
 
     private def swap_in_fingers_pane
@@ -338,7 +371,11 @@ module Fingers::Commands
     end
 
     private def fingers_window : Tmux::Window
-      @fingers_window ||= tmux.create_window("[fingers]", "cat", 80, 24)
+      @fingers_window ||= if Fingers.config.floating_pane
+                            tmux.create_floating_pane("[fingers]", "cat", target_pane)
+                          else
+                            tmux.create_window("[fingers]", "cat", 80, 24)
+                          end
     end
 
     private getter input_socket : InputSocket do

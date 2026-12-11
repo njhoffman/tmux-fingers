@@ -1,5 +1,5 @@
 ---
-version: 2.13.1
+version: 2.14.0
 name: fingers
 authors:
 - Jorge Morante <jorge@morante.eu>
@@ -12,5 +12,5 @@ dependencies:
     version: '>= 3.0.0'
   tablo:
     github: hutou/tablo
-crystal: 1.19
+crystal: '>= 1.18.2, < 2.0.0'
 license: MIT

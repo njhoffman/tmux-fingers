@@ -25,7 +25,7 @@ Categories: bug feature refactor docs test chore perf
 - [x] **CI does not run on the fork's branch.** (p2) [chore] (added 2026-12-11) (done 2026-12-11 07:38) `pull_request.yml` runs on pushes to
   `develop` and `master` only; `njhoffman` is neither. Add it, and the end-to-end checks, over the tmux versions
   `spec/install-tmux-versions.sh` builds.
-- [~] **shard.yml asks for Crystal 1.19, this machine has 1.18.2.** (p3) [chore] (added 2026-12-11) It builds and passes,
+- [x] **shard.yml asks for Crystal 1.19, this machine has 1.18.2.** (p3) [chore] (added 2026-12-11) (done 2026-12-11 10:20) It builds and passes,
   but CI and the Dockerfile use 1.19. 1.18 is also what keeps WSL1 working (upstream #174).
 
 ## 2. Reliability
@@ -121,13 +121,13 @@ Categories: bug feature refactor docs test chore perf
 - [x] **A mistyped letter leaves an empty screen.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 07:38) A letter that starts no hint hides
   them all and nothing but Escape works. Ignore it, and let Backspace take back the last letter.
 - [x] **List hyperlinks in `tmux-fingers matches`.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 08:20) fzx's list lacks them.
-- [~] **Draw hints in a floating pane.** (p3) [feature] (added 2026-12-11) Upstream's `floating-panes-support` replaces
+- [x] **Draw hints in a floating pane.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 10:20) Upstream's `floating-panes-support` replaces
   the pane swap, and with it every stranded-pane bug. It needs a tmux fork's `new-pane`; check whether the local
   `next-3.9` has it.
 - [x] **Dim the typed part of a hint.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 08:20) After xuyangy 82852e86.
-- [~] **Smaller ideas from forks.** (p3) [feature] (added 2026-12-11) Jump to any typed text (inzeets dedd9f5d), mouse picks (rohitjagan ee0fcde3), mnemonic hints (hvalec427 89c99735),
+- [x] **Smaller ideas from forks.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 10:20) Jump to any typed text (inzeets dedd9f5d), mouse picks (rohitjagan ee0fcde3), mnemonic hints (hvalec427 89c99735),
   256-color and more styles (xuyangy 05715cde). See `docs/upstream.md`.
-- [~] **Compare with the Rust port.** (p3) [chore] (added 2026-12-11) martintrojer/tmux-fingers-rs tracks upstream with
+- [x] **Compare with the Rust port.** (p3) [chore] (added 2026-12-11) (done 2026-12-11 10:20) martintrojer/tmux-fingers-rs tracks upstream with
   live tmux tests and prebuilt binaries, without this fork's two features.
 
 ## 4. Speed

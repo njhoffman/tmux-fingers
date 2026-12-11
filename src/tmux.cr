@@ -66,6 +66,9 @@ class Tmux
     property window_id : String
     property pane_width : Int32
     property pane_height : Int32
+    property pane_left : Int32
+    property pane_top : Int32
+    property window_width : Int32
     property pane_current_path : String
     property pane_in_mode : Bool
     property scroll_position : Int32 | Nil
@@ -88,6 +91,9 @@ class Tmux
     window_id:         String,
     pane_width:        Int32,
     pane_height:       Int32,
+    pane_left:         Int32,
+    pane_top:          Int32,
+    window_width:      Int32,
     pane_current_path: String,
     pane_in_mode:      Bool,
     scroll_position: Int32 | Nil,
@@ -176,6 +182,25 @@ class Tmux
     output = exec("new-window -c '\#{pane_current_path}' -P -d -n '#{name}' -F '#{WINDOW_FORMAT}' '#{cmd}'").chomp
 
     Window.from_json(output)
+  end
+
+  # A pane above the others, of the size of pane. It is put beside the window, as
+  # it is still empty: place_floating_pane shows it.
+  def create_floating_pane(name, cmd, pane : Pane) : Window
+    output = exec(Process.quote([
+      "new-pane", "-d", "-A", "-B", "none", "-T", name, "-t", pane.pane_id,
+      "-X", pane.window_width.to_s, "-Y", "0", "-x", pane.pane_width.to_s, "-y", pane.pane_height.to_s,
+      "-P", "-F", WINDOW_FORMAT, cmd,
+    ])).chomp
+
+    Window.from_json(output)
+  end
+
+  def place_floating_pane(id, pane : Pane)
+    exec_all([
+      ["move-pane", "-X", pane.pane_left.to_s, "-Y", pane.pane_top.to_s, "-t", id],
+      ["select-pane", "-t", id] + zoom_flag,
+    ])
   end
 
   def swap_panes(src_id, dst_id)
