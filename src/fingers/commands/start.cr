@@ -245,8 +245,7 @@ module Fingers::Commands
       # rendering failed, there is nothing to pick from
       return if state.exiting
 
-      tmux.disable_prefix
-      tmux.set_key_table "fingers"
+      tmux.grab_keys "fingers"
 
       input_socket.on_input do |input|
         view.process_input(input)

@@ -24,7 +24,7 @@ module Fingers::Commands
     # Nobody is listening (the start command was killed), so every key would be
     # swallowed: give the keyboard back.
     private def leave_fingers_mode
-      tmux = Tmux.new("3.3a")
+      tmux = Tmux.new(Fingers.config.tmux_version.presence || "3.3a")
       return if SavedState.recover(tmux)
 
       tmux.restore_key_table(nil) if tmux.exec("show -qv key-table").chomp == "fingers"

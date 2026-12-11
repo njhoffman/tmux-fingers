@@ -210,6 +210,29 @@ class Tmux
     exec(["set-window-option", name, value].join(' '))
   end
 
+  # Several commands in one call, as each call takes milliseconds. tmux stops at
+  # the first that fails. otherwise: what to run in that case.
+  def exec_all(commands : Array(Array(String)), otherwise : Array(String) | Nil = nil)
+    line = commands.map { |command| Process.quote(command) }.join(" \\; ")
+    line += " || #{tmux} #{Process.quote(otherwise)}" if otherwise
+
+    exec(line)
+  end
+
+  # Takes over the keyboard
+  def grab_keys(table)
+    exec_all([
+      ["set-option", "-g", "prefix", "None"],
+      ["set-option", "-g", "prefix2", "None"],
+      ["set-option", "key-table", table],
+      ["switch-client", "-T", table],
+    ])
+  end
+
+  def zoom_flag : Array(String)
+    @version >= Tmux.tmux_version_to_semver("3.1") ? ["-Z"] : [] of String
+  end
+
   def set_key_table(table)
     exec(["set-window-option", "key-table", table].join(' '))
     exec(["switch-client", "-T", table].join(' '))
@@ -335,7 +358,8 @@ class Tmux
   end
 
   def display_message(msg, delay = 100)
-    exec(Process.quote(["display-message", "-d", delay.to_s, msg]))
+    duration = @version >= Tmux.tmux_version_to_semver("3.2") ? ["-d", delay.to_s] : [] of String
+    exec(Process.quote(["display-message"] + duration + [msg]))
   end
 
   def exec(cmd)

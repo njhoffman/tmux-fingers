@@ -19,8 +19,15 @@ module Fingers
     property target_pane : String | Nil
     property fingers_pane : String | Nil
 
-    def initialize(@server_start, @prefix, @prefix2, @key_table)
+    def initialize(@server_start, prefix, prefix2, @key_table)
+      @prefix = SavedState.key(prefix)
+      @prefix2 = SavedState.key(prefix2)
       @pid = Process.pid.to_i64
+    end
+
+    # A key as tmux takes it: 3.1 shows no key as "Invalid#1fff00000000"
+    def self.key(shown : String | Nil) : String | Nil
+      shown && shown.starts_with?("Invalid#") ? "None" : shown
     end
 
     def self.load : SavedState | Nil
@@ -54,16 +61,25 @@ module Fingers
       fingers_pane = @fingers_pane
       return unless fingers_pane
 
-      target_pane = @target_pane
-      tmux.swap_panes(fingers_pane, target_pane) if target_pane
-      tmux.kill_pane(fingers_pane)
+      kill = ["kill-pane", "-t", fingers_pane]
+      return tmux.exec_all([kill]) unless target_pane = @target_pane
+
+      # the target may be gone: the pane still has to go
+      tmux.exec_all([["swap-pane", "-d", "-s", fingers_pane, "-t", target_pane] + tmux.zoom_flag, kill], otherwise: kill)
     end
 
     def restore_keys(tmux : Tmux)
-      tmux.restore_key_table(key_table)
+      # first: without it every key would stay ours
+      commands = [(table = key_table) ? ["set-option", "key-table", table] : ["set-option", "-u", "key-table"]]
+
       {"prefix" => prefix, "prefix2" => prefix2}.each do |option, value|
-        tmux.set_global_option(option, value) if value
+        commands << ["set-option", "-g", option, value] if value
       end
+
+      # last: it fails without a client
+      commands << ["switch-client", "-T", key_table || "root"]
+
+      tmux.exec_all(commands)
     end
 
     # Cleans up after a run that was killed. True when there was one.

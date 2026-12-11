@@ -207,8 +207,10 @@ class Fingers::Commands::LoadConfig < Cling::Command
     "@fingers-#{value.to_s.tr("_", "-")}"
   end
 
+  # Not in the background (-b): tmux then takes the next key when this one has been
+  # handed over, so keys typed quickly cannot overtake each other.
   def fingers_mode_bind(key, command)
-    ["bind-key", "-Tfingers", key, "run-shell", "-b", "#{quoted_cli} send-input #{command}"]
+    ["bind-key", "-Tfingers", key, "run-shell", "#{quoted_cli} send-input #{command}"]
   end
 
   def quoted_cli
