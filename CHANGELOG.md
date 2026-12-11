@@ -6,6 +6,12 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.17.1] - 2026-12-11
+
+### Fixed
+
+- `tmux-fingers start` went on for ever when the tmux server ended while the hints showed.
+
 ## [2.17.0] - 2026-12-11
 
 ### Added

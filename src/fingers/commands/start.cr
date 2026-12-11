@@ -199,7 +199,8 @@ module Fingers::Commands
           break if state.exiting
 
           size = pane_printer.size
-          gone = !size.nil? && size != {target_pane.pane_width, target_pane.pane_height}
+          # none when the pane is gone, with all of tmux maybe
+          gone = size != {target_pane.pane_width, target_pane.pane_height}
 
           if tick % 5 == 0
             clients = !own_tmux.exec("list-clients -t '#{saved.session}' -F x").empty?
@@ -207,20 +208,29 @@ module Fingers::Commands
             had_clients ||= clients
           end
 
-          break InputSocket.new.send_message("quit") if gone
+          break quit if gone
         end
       rescue e
         Log.error { "Stopped watching the pane: #{e.message}" }
       end
     end
 
+    # Ends fingers mode from anywhere
+    private def quit
+      InputSocket.new.send_message("quit")
+    rescue e
+      # the state directory is gone, as after the tmux server ended: nobody will
+      # send us anything any more
+      Log.error { "Could not reach ourselves to leave: #{e.message}" }
+      teardown
+      exit 1
+    end
+
     # A signal ends fingers mode the way the exit keys do.
     private def exit_on_signals
       [Signal::INT, Signal::TERM, Signal::HUP].each do |signal|
         signal.trap do
-          InputSocket.new.send_message("quit")
-        rescue e
-          Log.error { "Could not exit on signal: #{e.message}" }
+          quit
         end
       end
     end

@@ -33,6 +33,11 @@ Categories: bug feature refactor docs test chore perf
 
 ## Completed
 
+### Reliability (completed 2026-12-11)
+
+- [x] **`start` outlives its tmux server.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 11:24) When tmux ended while the hints showed, the
+  process waited for ever for a key; the end-to-end checks left dozens.
+
 ### Speed, tests and docs (completed 2026-12-11)
 
 - [x] **Long lines of dashes are slow.** (p3) [perf] (added 2026-12-11) (done 2026-12-11 11:01) 8,000 characters without a match take 58 ms, 12,000

@@ -50,7 +50,12 @@ class Server:
         else:
             # stops once the hints are on the screen
             self.tmux("set", "-g", "@fingers-benchmark-mode", "1")
-        self.tmux("run-shell", f"{shlex.quote(binary)} load-config")
+        try:
+            self.tmux("run-shell", f"{shlex.quote(binary)} load-config")
+        except subprocess.CalledProcessError:
+            # an old version that does not know the options goes on without
+            if not options:
+                raise
 
         self.pane, pid = self.tmux("display-message", "-p", "#{pane_id} #{pid}").split()
         self.state = os.path.join(state, "tmux-fingers", f"tmux-{pid}")

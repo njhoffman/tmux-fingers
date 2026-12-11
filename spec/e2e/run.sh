@@ -143,6 +143,19 @@ sleep 1.5
 inner detach-client
 check "detaching leaves fingers mode" eval 'fingers_window_gone && [[ ! -e "$E2E_STATE/running.json" ]]'
 
+# tmux ending
+e2e_start "$few"
+enter_fingers
+pid="$(running_pid)"
+inner kill-server
+check "fingers ends with tmux" eval "! kill -0 $pid 2> /dev/null"
+e2e_start "$few"
+enter_fingers
+pid="$(running_pid)"
+rm -r "$E2E_STATE"
+kill -TERM "$pid"
+check "SIGTERM works without the state directory" eval "fingers_window_gone && not_in_fingers && ! kill -0 $pid 2> /dev/null"
+
 # A window of another size
 if tmux_has 3.1; then
   e2e_start "$few"
