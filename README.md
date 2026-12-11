@@ -187,7 +187,21 @@ This command will also receive the following:
   * `HINT`: environment variable the selected letter hint itself ( ex: `q`, `as`, etc... ).
   * `PANE_ID`: environment variable with the id of the pane the match is in ( ex: `%3` ).
   * `MATCH_LINE` and `MATCH_COLUMN`: environment variables with the line and column that follow the match, as in `file.c:12:3`, if any do.
+  * `MATCH_PATTERN`: environment variable with the name of the pattern that found the match ( ex: `url`, or the `N` of your own `@fingers-pattern-N` ).
   * `stdin`: the match.
+
+With several matches picked, `stdin` has all of them, and of the variables only `MODIFIER` and `PANE_ID` tell something.
+
+An action can do different things for different patterns:
+
+```sh
+#!/bin/sh
+case "$MATCH_PATTERN" in
+  url) xargs xdg-open ;;
+  sha) xargs -I{} tmux new-window 'git show {}' ;;
+  *) tmux load-buffer -w - ;;
+esac
+```
 
 You can also use the following special values:
 
@@ -224,7 +238,11 @@ You can customize the styles using the same syntax used in `.tmux.conf` for styl
 
 More info in the `STYLES` section of `man tmux`.
 
-Supported styles are: `bright`, `bold`, `dim`, `underscore`, `italics`.
+Supported styles are: `bright`, `bold`, `dim`, `underscore`, `italics`, `reverse`, `blink`, `hidden`, `strikethrough`,
+`overline`, `double-underscore`, `curly-underscore`, `dotted-underscore` and `dashed-underscore`.
+
+Colors are `fg=`, `bg=` or `us=` (the underscore's) with a name (`red`, `brightred`), `colour0` to `colour255`, or
+`#ff8800`.
 
 ## @fingers-highlight-style
 
@@ -311,7 +329,7 @@ Hints are generated taking optimal finger movement into account. You can choose 
 
 ## @fingers-alphabet-override
 
-Letters for the hints, the easiest first, instead of those of a keyboard layout. Any but `c`, `i`, `m`, `n` and `q`.
+Letters for the hints, the easiest first, instead of those of a keyboard layout. Any but `c`, `i`, `m` and `q`.
 
 ```tmux
 set -g @fingers-alphabet-override 'jfkdls'
@@ -337,6 +355,7 @@ A list of comma separated pattern names. Built-in patterns are the following:
 
 | Name              | Description                                               | Example                                        |
 | ----------------- | --------------------------------------------------------- | ---------------------------------------------- |
+| host-port         | addresses and localhost, with a port                      | `localhost:3000`                               |
 | ip                | ipv4 addresses                                            | `192.168.0.1`                                  |
 | uuid              | uuid identifier                                           | `f1b43afb-773c-4da2-9ae5-fef1aa6945ce`         |
 | mac               | mac addresses                                             | `00:1a:2b:3c:4d:5e`                            |
@@ -352,8 +371,12 @@ A list of comma separated pattern names. Built-in patterns are the following:
 | git-status        | will match file paths in the output of git status         | `modified: ./path/to/file`                     |
 | git-status-branch | will match branch name in the output of git status        | `Your branch is up to date withname-of-branch` |
 | diff              | will match paths in diff output                           | `+++ a/path/to/file`                           |
+| ticket            | ticket numbers                                            | `ABC-123`                                      |
+| arn               | names of AWS resources                                    | `arn:aws:s3:::bucket`                          |
+| package           | packages with their version                               | `name@1.2.3`                                   |
+| quoted-path       | file paths with spaces, in quotes                         | `"/home/joe/my file"`                          |
 | email             | email addresses                                           | `joe@example.com`                              |
-| file              | files in the pane's directory, with a dot in their name   | `README.md`                                    |
+| file              | files in the pane's directory: with a dot, or well known  | `README.md`, `Makefile`                                    |
 
 ## @fingers-use-system-clipboard
 

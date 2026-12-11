@@ -49,4 +49,20 @@ describe Fingers::MatchList do
     list = Fingers::MatchList.new(["x=10 'a b'"], {"value" => "x=(?<match>\\d+)", "quoted" => "(['\"]).*?\\1"}, 80)
     list.matches.map { |match| {match.pattern, match.column, match.text} }.should eq [{"quoted", 5, "'a b'"}, {"value", 2, "10"}]
   end
+
+  it "names the pattern of a match" do
+    list = Fingers::MatchList.new(["x=10 abc"], {"value" => "x=(?<match>\\d+)", "word" => "[a-z]{3}"}, 80)
+    list.pattern_at(0, 2).should eq "value"
+    list.pattern_at(0, 5).should eq "word"
+    list.pattern_at(0, 3).should be_nil
+  end
+
+  it "does without patterns and exclusions that are too slow" do
+    slow = "(x+x+)+y|\\b\\B"
+    list = Fingers::MatchList.new(["x" * 60 + " 10"], {"slow" => slow, "number" => "\\d+"}, 80, exclude: [slow])
+    expect_raises(Regex::Error) { list.matches }
+    list, failing = list.without_failing
+    failing.uniq.should eq [slow]
+    list.matches.map(&.text).should eq ["10"]
+  end
 end

@@ -82,7 +82,7 @@ describe Fingers::Commands::LoadConfig do
 
     keys.uniq.size.should eq keys.size
     {"a", "A", "C-a", "M-a", "Tab", "Enter", "Escape", "?", ",", "Any"}.each { |key| keys.should contain(key) }
-    {"c", "i", "m", "q", "n"}.each { |key| bindings.any?(&.last.ends_with?("hint:#{key}:main")).should be_false }
+    {"c", "i", "m", "q"}.each { |key| bindings.any?(&.last.ends_with?("hint:#{key}:main")).should be_false }
     keys.should_not contain("Space")
     # in the background they could overtake each other
     bindings.each { |binding| binding.should_not contain("-b") }
@@ -93,6 +93,31 @@ describe Fingers::Commands::LoadConfig do
     bindings.map(&.[1]).should eq ["F", "J"]
     bindings[0].last.should contain(" start \#{pane_id} >>")
     bindings[1].last.should contain(" start --mode jump \#{pane_id} >>")
+  end
+
+  it "binds no key that is empty" do
+    Fingers.config.jump_key = ""
+    loading.root_bindings.map(&.[1]).should eq ["F"]
+  ensure
+    Fingers.reset_config
+  end
+
+  it "numbers the keys where tmux does not wait for them" do
+    command = loading
+    command.config.tmux_version = "next-3.9"
+    binding = command.fingers_mode_bindings.first
+    binding[3..6].should eq ["set-option", "-sF", "@fingers-key-count", "\#{e|+|:\#{@fingers-key-count},1}"]
+    binding.last.should end_with("send-input hint:a:main '\#{@fingers-key-count}'")
+  end
+
+  it "lets one's own pattern win, whatever its name" do
+    command = loading({"@fingers-pattern-url" => "mine", "@fingers-pattern-git-status" => "mine too", "@fingers-exclude-a-b" => "x"})
+    command.validate_options.should be_empty
+    command.parse_tmux_conf
+    command.config.patterns["url"].should eq "mine"
+    command.config.patterns["git-status"].should eq "mine too"
+    command.config.patterns.has_key?("git_status").should be_false
+    command.config.exclude.keys.should eq ["a-b"]
   end
 
   it "removes the state of servers that ended" do
@@ -121,11 +146,17 @@ describe Fingers::Config do
     Fingers::Config.from_json(config.to_json).to_json.should eq config.to_json
   end
 
+  it "has defaults for options that its file does not know" do
+    config = Fingers::Config.from_json(%({"key":"x"}))
+    config.key.should eq "x"
+    config.multi_separator.should eq " "
+  end
+
   it "has hints of the letters that can be typed" do
     Fingers::ALPHABET_MAP.each_key do |layout|
       letters = Fingers::Config.new(keyboard_layout: layout.to_s).alphabet
       letters.should_not be_empty
-      (letters & ["c", "i", "m", "q", "n"]).should be_empty
+      (letters & ["c", "i", "m", "q"]).should be_empty
       letters.uniq.should eq letters
     end
   end

@@ -23,7 +23,9 @@ def screens():
         " ".join(f"{(i * 12 + j) * 2654435761 + 1048576:012x}" for j in range(12)) + " " for i in range(LINES - 1)
     ]
     wide = [f"最終形 {i:02d} /tmp/日本/file{i:02d}.txt\ttab" for i in range(LINES - 1)]
-    return {"sparse": prose, "dense": dense, "wide": wide}
+    # tmux keeps 2,000 lines
+    history = [f"-rw-r--r-- /usr/share/doc/{i}/file.txt 10.0.0.{i % 250} {i * 2654435761 + 1048576:012x}" for i in range(1900)]
+    return {"sparse": prose, "dense": dense, "wide": wide, "history": history}
 
 
 class Server:
@@ -149,6 +151,10 @@ def load_config(server):
     return server.time("load-config")
 
 
+def matches(server):
+    return server.time("matches", server.pane)
+
+
 def whole_use(server):
     return server.time("start", server.pane, after_start=server.leave)
 
@@ -168,6 +174,7 @@ CASES = {
     "start-dense-cold": ("dense", start_cold, False, []),
     "start-wide": ("wide", start, False, []),
     "load-config": ("sparse", load_config, False, []),
+    "matches": ("history", matches, False, []),
     "whole-use": ("dense", whole_use, True, []),
     "whole-use-floating": ("dense", whole_use, True, FLOATING),
 }

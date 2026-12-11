@@ -58,6 +58,11 @@ module Fingers
       result
     end
 
+    # The name of the pattern of the match that starts there
+    def pattern_at(line : Int32, column : Int32) : String | Nil
+      on_line(@lines[line], @links[line]? || [] of Hyperlinks::Link).find { |_, _, start, _| start == column }.try(&.first)
+    end
+
     # Name, text, place and size of each match
     private def on_line(line, links) : Array(Tuple(String, String, Int32, Int32))
       result = links.map { |link| {PatternSet::HYPERLINK, link.uri, link.start, link.size} }

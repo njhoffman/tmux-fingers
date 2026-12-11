@@ -42,11 +42,22 @@ module Fingers
 
       begin
         run_hinter
+        draw_count if state.multi_mode
       rescue e
         Log.fatal { e }
         show_error(e.message || e.class.name)
         request_exit!
       end
+    end
+
+    # That several are being picked, in the last row
+    private def draw_count
+      text = " #{state.multi_matches.size} picked "
+      column = original_pane.pane_width - text.size
+      return if column < 1
+
+      output.print "\e[#{original_pane.pane_height};#{column}H\e[0;7m#{text}\e[0m"
+      output.flush
     end
 
     private def run_hinter
@@ -220,6 +231,8 @@ module Fingers
 
       if prev_state == true && current_state == false
         finish_multimode(Fingers.config.multi_separator.gsub("\\n", "\n").gsub("\\t", "\t"))
+      else
+        render
       end
     end
 

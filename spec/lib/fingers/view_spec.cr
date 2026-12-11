@@ -89,6 +89,12 @@ describe Fingers::View do
   end
 
   describe "several picks" do
+    it "tells how many there are" do
+      use = Use.new(one_line, patterns).keys("toggle-multi-mode")
+      use.screen.text.should contain(" 0 picked ")
+      use.keys("hint:x:main").screen.text.should contain(" 1 picked ")
+    end
+
     it "joins them with spaces, in the order they were picked" do
       use = Use.new(one_line, patterns).keys("toggle-multi-mode", "hint:x:main", "hint:z:main")
       use.state.exiting.should be_false
@@ -126,6 +132,18 @@ describe Fingers::View do
       Use.new(one_line, patterns).keys("enter").state.exiting.should be_false
       Use.new(one_line, patterns, mode: "jump").keys("toggle-multi-mode").state.multi_mode.should be_false
     end
+  end
+
+  it "shows no list that does not fit, nor waits for it to close" do
+    set = Fingers::PatternSet.new({"number" => "\\d\\d"}, "=")
+    state, tmux = Fingers::State.new, FakeTmux.new
+    hinter = Fingers::Hinter.new(input: ["10"], width: 9, patterns: set.active, state: state, alphabet: ["x", "y"], output: FakeScreen.new, exclude: [] of String)
+    view = Fingers::View.new(hinter: hinter, output: FakeScreen.new, original_pane: fake_pane(width: 9), state: state, tmux: tmux, mode: "default", patterns: set)
+    {"toggle-help", "patterns"}.each { |key| view.process_input(key) }
+
+    state.show_help.should be_false
+    state.show_patterns.should be_false
+    tmux.commands.last.should contain("too small")
   end
 
   describe "the patterns" do

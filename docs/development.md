@@ -41,6 +41,7 @@ Each case runs in a private tmux server of 200x50:
 | `start-dense-cold` | The same, without the cached hints |
 | `start-wide` | The same, CJK text and tabs, which resizes the window |
 | `load-config` | Reading the options and binding the keys |
+| `matches` | Listing the matches of 1,900 lines of history |
 | `whole-use` | Key press to hints, and out again with the exit key |
 
 Both versions are timed now, in turn: a run of one, a run of the other. The same

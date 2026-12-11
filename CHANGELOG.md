@@ -6,6 +6,34 @@ entries are upstream's.
 
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-11
+
+### Added
+
+- Actions are told the name of the pattern that found the match, as `MATCH_PATTERN`.
+- More built-in patterns: `host-port`, `ticket`, `arn`, `package` and `quoted-path`. `file` takes well-known names
+  without a dot, such as `Makefile`.
+- Styles take hex colors, bright colors and the rest of tmux's attributes.
+- In multi mode, the last row tells how many matches are picked.
+- `n` can be a hint.
+
+### Changed
+
+- `kubernetes` needs a type and a name (`pod/nginx`): it hinted words such as `node_modules` and `services`.
+- A pattern's name keeps its dashes, so `@fingers-pattern-my-pat` is `my-pat` to `--patterns` (`my_pat` still works).
+
+### Fixed
+
+- Your own pattern with the name of a built-in one was ignored.
+- `on` and `yes` turned an option off. Anything that is neither on nor off is now reported.
+- Keys bound by earlier settings stayed bound after loading new ones.
+- An empty `@fingers-jump-key` or `@fingers-key` leaves that key out, and a key tmux does not know is reported.
+- With several matches picked, `:copy-line:` copied the matches and `:select:` did nothing.
+- Without a display, as over ssh, copying reported a failure.
+- A style that takes something back, such as `nobold` or `fg=default`, put `[]` on the screen.
+- The boxes of programs that use the terminal's line drawing showed as letters.
+- In `git status`, a submodule's hint took what follows it, and a branch was only found when up to date.
+
 ## [2.17.3] - 2026-12-11
 
 ### Fixed

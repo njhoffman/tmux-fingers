@@ -45,13 +45,41 @@ jobs:
       - name: Run benchmark tests
         run: python3 -B -m unittest discover -s dev/bench -p "*_test.py"
 
+  e2e:
+    # after it, as it keeps the tmux versions
+    needs: spec
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tmux: [3.0a, 3.1c, 3.2a, 3.3a, "3.4", 3.5a, 3.6a]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create /app symlink
+        run: sudo ln -s $GITHUB_WORKSPACE /app
+
+      - name: Install dependencies for tmux
+        run: sudo apt-get update && sudo apt-get install -y libevent-dev libncurses-dev build-essential bison pkg-config
+
+      - name: Cache tmux installations
+        uses: actions/cache@v4
+        with:
+          path: /opt/tmux-*
+          key: tmux-versions-${{ hashFiles('spec/install-tmux-versions.sh') }}
+
+      - name: Install tmux versions
+        run: sudo bash spec/install-tmux-versions.sh
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.19
+
+      - name: Build
+        run: shards install && shards build
+
       - name: Run end-to-end checks
-        run: |
-          shards build
-          for version in 3.0a 3.1c 3.2a 3.3a 3.4 3.5a 3.6a; do
-            echo "tmux $version"
-            (PATH="/opt/tmux-$version:$PATH" spec/e2e/run.sh)
-          done
+        run: PATH="/opt/tmux-${{ matrix.tmux }}:$PATH" spec/e2e/run.sh
 
   benchmark:
     # compares with upstream's develop

@@ -9,7 +9,7 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 | PR | What | Here |
 | --- | --- | --- |
 | [189](https://github.com/Morantron/tmux-fingers/pull/189) | `PANE_ID` for actions | done in 2.9.0 |
-| [188](https://github.com/Morantron/tmux-fingers/pull/188) | Easiest letters first, own alphabet, engram | the letters in 2.10.0 |
+| [188](https://github.com/Morantron/tmux-fingers/pull/188) | Easiest letters first, own alphabet, engram, the letter n | in 2.10.0, 2.17.0 and 2.18.0, without engram |
 | [185](https://github.com/Morantron/tmux-fingers/pull/185) | Teardown after a crash | done in 2.8.0, more broadly |
 | [184](https://github.com/Morantron/tmux-fingers/pull/184) | OSC 8 hyperlinks | in 2.12.0, rewritten |
 | [183](https://github.com/Morantron/tmux-fingers/pull/183) | Homebrew in the README | not for the fork |
@@ -57,27 +57,28 @@ commit 2026-06-22 (on `develop`), 8 open issues and 5 open pull requests.
 | sabrehagen | `97acc8d7` | Download the binary of this version | no: the wizard builds from source |
 | anhpt379 | `d31d5abe` | Own alphabet | PR 188 covers it |
 | markx | `b469ea02` | Join lines a program wrapped | no: joins any indented line after a match |
-| xuyangy | `653e5873` | Enter joins the picks of multi mode | in `TODO.md` |
-| sabrehagen | `0ab87e49` | The hidden window in its own session | in `TODO.md` |
+| xuyangy | `653e5873` | Enter joins the picks of multi mode | in 2.16.0 |
+| sabrehagen | `0ab87e49` | The hidden window in its own session | no: hooks would see a session instead |
 
 ## tmux-thumbs
 
 [fcsonline/tmux-thumbs](https://github.com/fcsonline/tmux-thumbs), the Rust
 relative: last commit 2024-04-20, and an issue asks whether it goes on (#170).
 Most of its open issues are wrong columns around wide characters, as here. What
-is worth having from it and its forks is in `TODO.md`:
+is worth having from it and its forks:
 
-| From | What |
-| --- | --- |
-| #65, PR 148, sencer | The pane's own colors behind the hints |
-| #146 | Select in copy mode instead of copying |
-| #165 | Hints in every pane |
-| PR 176, svart, hellohake | URLs without the brackets around them |
-| its patterns | IPv6, colors, docker digests, brackets in paths |
-| hellohake | File names alone; joining wrapped paths |
-| aaronedev | Colors by kind of match |
-| flexphere | Patterns to leave out |
-| `@thumbs-multi-command` | An action per pick |
+| From | What | Here |
+| --- | --- | --- |
+| #65, PR 148, sencer | The pane's own colors behind the hints | in 2.17.0 |
+| #146 | Select in copy mode instead of copying | in 2.17.0 |
+| #165 | Hints in every pane | in `TODO.md` |
+| PR 176, svart, hellohake | URLs without the brackets around them | in 2.16.0 |
+| its patterns | IPv6, colors, brackets in paths | in 2.16.0 |
+| hellohake | File names alone | in 2.16.0 |
+| hellohake | Joining wrapped paths | by hand, with Enter in multi mode |
+| aaronedev | Colors by kind of match | in 2.17.0 |
+| flexphere | Patterns to leave out | in 2.16.0 |
+| `@thumbs-multi-command` | An action per pick | no: a separator, in 2.17.0 |
 
 Not taken: running outside tmux, and the options this fork has in another form.
 

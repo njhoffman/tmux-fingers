@@ -14,11 +14,20 @@ class TmuxStylePrinter
     magenta: 5,
     cyan:    6,
     white:   7,
+    brightblack:   8,
+    brightred:     9,
+    brightgreen:   10,
+    brightyellow:  11,
+    brightblue:    12,
+    brightmagenta: 13,
+    brightcyan:    14,
+    brightwhite:   15,
   }
 
   LAYER_CODE = {
     "bg" => 48,
     "fg" => 38,
+    "us" => 58,
   }
 
   STYLE_MAP = {
@@ -28,6 +37,14 @@ class TmuxStylePrinter
     "underscore" => "\e[4m",
     "reverse"    => "\e[7m",
     "italics"    => "\e[3m",
+    "blink"         => "\e[5m",
+    "hidden"        => "\e[8m",
+    "strikethrough" => "\e[9m",
+    "overline"      => "\e[53m",
+    "double-underscore" => "\e[4:2m",
+    "curly-underscore"  => "\e[4:3m",
+    "dotted-underscore" => "\e[4:4m",
+    "dashed-underscore" => "\e[4:5m",
   }
 
   @applied_styles : Hash(String, String)
@@ -51,7 +68,7 @@ class TmuxStylePrinter
   end
 
   private def parse_style_definition(style)
-    if style.match(/^(bg|fg)=/)
+    if style.match(/^(bg|fg|us)=/)
       parse_color(style)
     else
       parse_style(style)
@@ -59,7 +76,7 @@ class TmuxStylePrinter
   end
 
   private def parse_color(style)
-    match = style.match(/(?<layer>bg|fg)=(?<color>(colou?r(?<color_code>[0-9]+)|.*))/)
+    match = style.match(/(?<layer>bg|fg|us)=(?<color>(colou?r(?<color_code>[0-9]+)|.*))/)
 
     raise InvalidFormat.new("Invalid color definition: #{style}") unless match
 
@@ -67,16 +84,20 @@ class TmuxStylePrinter
     color = match["color"]
     color_code = match["color_code"] if match["color_code"]?
 
-    if match["color"] == "default"
+    if match["color"] == "default" || match["color"] == "terminal"
       @applied_styles.delete(layer)
       return reset_to_applied_styles!
     end
 
-    color_to_apply = color_code || COLOR_MAP[color]?
+    if color.matches?(/\A#[0-9a-fA-F]{6}\z/)
+      color_to_apply = "2;#{color[1..].scan(/../).map(&.[0].to_i(16)).join(';')}"
+    elsif number = color_code || COLOR_MAP[color]?.try(&.to_s)
+      color_to_apply = "5;#{number}" if number.to_i?.try(&.<=(255))
+    end
 
     raise InvalidFormat.new("Invalid color definition: #{style}") if color_to_apply.nil?
 
-    result = "\e[#{LAYER_CODE[layer]};5;#{color_to_apply}m"
+    result = "\e[#{LAYER_CODE[layer]};#{color_to_apply}m"
 
     @applied_styles[layer] = result
 
@@ -84,6 +105,11 @@ class TmuxStylePrinter
   end
 
   private def parse_style(style)
+    if style == "none"
+      @applied_styles.clear
+      return reset_to_applied_styles!
+    end
+
     match = style.match(/(?<remove>no)?(?<style>.*)/)
 
     raise InvalidFormat.new("Invalid style definition: #{style}") unless match
@@ -108,6 +134,6 @@ class TmuxStylePrinter
   end
 
   private def reset_to_applied_styles!
-    [Fingers::ANSI_RESET, @applied_styles.values].join
+    Fingers::ANSI_RESET + @applied_styles.values.join
   end
 end

@@ -66,11 +66,23 @@ describe Fingers::Options do
   end
 
   it "reads what is true" do
-    {"1" => true, "true" => true, "TRUE" => true, "0" => false, "" => false, "on" => false}.each do |value, expected|
+    {"1" => true, "true" => true, "TRUE" => true, "on" => true, "Yes" => true, "0" => false, "" => false, "off" => false, "no" => false}.each do |value, expected|
       config = Fingers::Config.new
       Fingers::Options.parse("keep_colors", value, config)
       config.keep_colors.should eq expected
     end
+  end
+
+  it "names what is neither true nor false" do
+    Fingers::Options.keep_colors.valid?("on")[0].should be_true
+    Fingers::Options.keep_colors.valid?("maybe")[0].should be_false
+  end
+
+  it "takes tmux's styles" do
+    {"fg=#ff8800" => "\e[38;2;255;136;0m", "fg=brightred,bg=colour208" => "\e[38;5;9m\e[48;5;208m", "strikethrough" => "\e[9m", "fg=terminal" => "\e[0m", "bold,fg=red,nobold" => "\e[1m\e[38;5;1m\e[0m\e[38;5;1m", "bold,none" => "\e[1m\e[0m", "us=red,curly-underscore" => "\e[58;5;1m\e[4:3m"}.each do |style, codes|
+      Tmux.style_printer.print(style).should eq codes
+    end
+    {"fg=colour256", "fg=#ff", "fg=mauve", "underline"}.each { |style| Fingers::Options.hint_style.valid?(style)[0].should be_false }
   end
 
   it "knows every built-in pattern" do

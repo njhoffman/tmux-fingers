@@ -3,7 +3,7 @@ module Fingers
   # have no slash to be known by
   module FileNames
     # A name without a dot would hint many a plain word
-    NAME = /\A[^\/\s]+\.[^.\/\s]+\z|\A\.[\w.-]+\z/
+    NAME = /\A[^\/\s]+\.[^.\/\s]+\z|\A\.[\w.-]+\z|\A(?:(?:GNU)?[Mm]akefile|[Jj]ustfile|Dockerfile|Containerfile|LICENSE|README|CHANGELOG|CODEOWNERS|Gemfile|Rakefile|Brewfile|Procfile|Vagrantfile|Jenkinsfile|PKGBUILD|VERSION)\z/
 
     # Of a huge directory, as many as take no time to look at
     MOST = 5000

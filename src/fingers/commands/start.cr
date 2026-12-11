@@ -3,6 +3,7 @@ require "./base"
 require "../file_names"
 require "../hinter"
 require "../hyperlinks"
+require "../match_list"
 require "../view"
 require "../state"
 require "../saved_state"
@@ -251,7 +252,9 @@ module Fingers::Commands
       result = {} of String => String
 
       pattern_names.each do |pattern_name|
-        pattern = PatternSet.available(Fingers.config)[pattern_name]?
+        available = PatternSet.available(Fingers.config)
+        # by the name it had before 2.18.0 too, with _ for -
+        pattern = available[pattern_name]? || available.find { |name, _| name.tr("-", "_") == pattern_name.tr("-", "_") }.try(&.last)
         if pattern
           result[pattern_name] = pattern
         else
@@ -403,17 +406,22 @@ module Fingers::Commands
       # Nothing was picked: running the action would hand it an empty match
       return if state.result.empty?
 
-      match = hinter.lookup(state.input)
+      # one, or those picked in multi mode
+      picks = state.selected_hints.empty? ? [state.input] : state.selected_hints
+      targets = picks.compact_map { |hint| hinter.lookup(hint) }
+      match = targets.last?
+      only = targets.size == 1 ? match : nil
 
       runner = ActionRunner.new(
-        hint: state.input,
+        hint: only ? only.hint : "",
         modifier: state.modifier,
         match: state.result,
         original_pane: active_pane,
         offset: match ? screen_offset(match.offset) : nil,
-        place: match ? match.place : [] of String,
+        place: only ? only.place : [] of String,
+        pattern: only ? pattern_of(only) : nil,
         size: match ? match.size : 0,
-        line: match ? pane_contents[match.offset[0]] : nil,
+        line: targets.empty? ? nil : targets.map { |target| pane_contents[target.offset[0]].strip }.uniq.join('\n'),
         mode: mode,
         main_action: @main_action,
         ctrl_action: @ctrl_action,
@@ -427,6 +435,18 @@ module Fingers::Commands
       Log.error { "Error processing result: #{e.message}" }
 
       tmux.display_message("#[bg=red,fg=white,bold][tmux-fingers]#[bg=red,fg=black,nobold] #{Tmux.escape_format(e.message || "")}".ljust(target_pane.pane_width * 2, ' '), 3000)
+    end
+
+    # The name of the pattern that found it
+    private def pattern_of(target) : String | Nil
+      return if mode == "jump"
+
+      links = @patterns.hyperlinks? ? capture[1] : {} of Int32 => Array(Hyperlinks::Link)
+      patterns = @patterns.active_by_name.reject { |_, pattern| pattern.empty? }
+      line, column = target.offset
+      MatchList.new(pane_contents, patterns, target_pane.pane_width, links).pattern_at(line, column)
+    rescue e : Regex::Error
+      nil
     end
 
     # Jumping needs the place on the screen, where long lines are wrapped

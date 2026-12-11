@@ -35,6 +35,8 @@ each use (`src/fingers/commands/start.cr`):
 3. The two panes are swapped, the prefix is turned off and the session's key
    table set to `fingers`. Every key there runs `tmux-fingers send-input ...`,
    which writes to a unix socket `start` listens on.
+   Since 3.9 tmux does not wait for one to end before the next, so there they
+   are numbered (`key_order.cr`).
 4. `ActionRunner` runs the action, and `teardown` undoes step 3.
 
 Between 3 and 4 the user's real pane is hidden and their keyboard is ours, so

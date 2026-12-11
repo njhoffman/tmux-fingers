@@ -10,8 +10,8 @@ describe Fingers::Hyperlinks do
     Fingers::Hyperlinks.parse("one\n\ntwo\tthree").should eq({["one", "", "two\tthree"], {} of Int32 => Array(Fingers::Hyperlinks::Link)})
   end
 
-  it "takes out colors and charset switches" do
-    Fingers::Hyperlinks.parse("\e[1;38:5:4mone\e[0m \u000eqq\u000f")[0].should eq ["one qq"]
+  it "takes out colors, and draws lines" do
+    Fingers::Hyperlinks.parse("\e[1;38:5:4mone\e[0m \u000elqk\u000f qq\n\u000ex\nx\u000fx")[0].should eq ["one ┌─┐ qq", "│", "│x"]
   end
 
   it "finds links by character" do

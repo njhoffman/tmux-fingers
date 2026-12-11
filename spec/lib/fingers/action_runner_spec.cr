@@ -83,6 +83,27 @@ describe Fingers::ActionRunner do
     end
   end
 
+  it "gives the pattern's name" do
+    with_script(%q(echo "${MATCH_PATTERN-none}" > env)) do |script, directory|
+      {"url" => "url", nil => "none"}.each do |pattern, expected|
+        Runner.new(
+          modifier: "main", match: "x", hint: "a", original_pane: fake_pane, offset: nil, mode: "default",
+          main_action: script, ctrl_action: nil, alt_action: nil, shift_action: nil, pattern: pattern
+        ).run.not_nil!.wait
+        File.read(directory / "env").should eq "#{expected}\n"
+      end
+    end
+  end
+
+  it "copies through tmux alone without a display" do
+    kept = {"DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR"}.map { |name| {name, ENV[name]?} }
+    kept.each { |name, _| ENV.delete(name) }
+    Fingers.config.use_system_clipboard = true
+    {nil, "pbcopy", "clip.exe"}.should contain(runner(main: ":copy:").system_copy_command)
+  ensure
+    kept.try(&.each { |name, value| ENV[name] = value })
+  end
+
   it "gives no line when there is none" do
     with_script(%q(echo "${MATCH_LINE-none}" > env)) do |script, directory|
       runner(main: script).run.not_nil!.wait

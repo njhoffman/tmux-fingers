@@ -225,9 +225,36 @@ Changes not staged for commit:
     matches_for("git-status", "  both modified:   x.cr").should eq ["x.cr"]
   end
 
+  it "leaves out what follows a submodule" do
+    matches_for("git-status", "  modified:   sub (new commits, modified content)").should eq ["sub"]
+    matches_for("git-status", "  modified:   a (copy).txt").should eq ["a (copy).txt"]
+  end
+
+  it "finds the branch, however it compares" do
+    {"is ahead of 'o/x' by 1 commit.", "is behind 'o/x' by 2 commits", "and 'o/x' have diverged,", "is up to date with 'o/x'."}.each do |text|
+      matches_for("git-status-branch", "Your branch #{text}").should eq ["o/x"]
+    end
+  end
+
+  it "finds kubernetes names, not words" do
+    matches_for("kubernetes", "pod/nginx-1 deployment.apps/zoo service/a namespaces/b").should eq ["pod/nginx-1", "deployment.apps/zoo", "service/a", "namespaces/b"]
+    matches_for("kubernetes", "node_modules eventually podcast secretary services deploymentxapps/a mypod/x").should be_empty
+  end
+
+  it "finds hosts with their port" do
+    matches_for("host-port", "127.0.0.1:8080 localhost:3000 [::1]:80 a.cr:12 1.2.3.4").should eq ["127.0.0.1:8080", "localhost:3000", "[::1]:80"]
+  end
+
+  it "finds tickets, ARNs, versions and quoted paths" do
+    matches_for("ticket", "ABC-123 (X1-9) UTF-8 SHA-256 ABC-12-3 aABC-1").should eq ["ABC-123", "X1-9"]
+    matches_for("arn", "see arn:aws:s3:::my-bucket/a.txt, arn:aws:iam::12:role/x.").should eq ["arn:aws:s3:::my-bucket/a.txt", "arn:aws:iam::12:role/x"]
+    matches_for("package", "foo@1.2.3 @a/b@v2.0.0-rc.1 joe@example.com").should eq ["foo@1.2.3", "@a/b@v2.0.0-rc.1"]
+    matches_for("quoted-path", %q(in "/home/me/my file.txt", '~/a b/c' and '/a' or '/b' "no /path here")).should eq ["/home/me/my file.txt", "~/a b/c"]
+  end
+
   it "takes no time for long lines" do
     pattern = Regex.new(Fingers::PatternJoin.join(Fingers::BUILTIN_PATTERNS.values.reject(&.empty?)))
-    {"-" * 20_000, "a-" * 10_000, "abcdefgh" * 2_000}.each do |line|
+    {"-" * 20_000, "a-" * 10_000, "abcdefgh" * 2_000, "a@" * 10_000, "\"/" * 10_000, "'/a b " * 3_000, "A1" * 10_000, "1.1." * 5_000}.each do |line|
       Time.measure { line.scan(pattern) }.should be < 200.milliseconds
     end
   end

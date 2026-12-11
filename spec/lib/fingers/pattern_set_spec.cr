@@ -46,8 +46,8 @@ describe Fingers::PatternMenu do
 
     menu.rows.should contain({"a", "[x] p1"})
     menu.rows.should contain({"b", "[ ] p2"})
-    menu.rows.should contain({"A", "[x] p22"})
-    menu.name_for("a", "shift").should eq "p22"
+    menu.rows.should contain({"A", "[x] p23"})
+    menu.name_for("a", "shift").should eq "p23"
     menu.name_for("z", "shift").should be_nil
     menu.name_for("a", "ctrl").should be_nil
   end

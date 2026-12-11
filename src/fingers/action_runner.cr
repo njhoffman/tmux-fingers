@@ -19,6 +19,7 @@ module Fingers
       @line : String | Nil = nil,
       @place : Array(String) = [] of String,
       @size : Int32 = 0,
+      @pattern : String | Nil = nil,
     )
     end
 
@@ -162,6 +163,9 @@ module Fingers
     def action_env
       env = {"MODIFIER" => modifier, "HINT" => hint, "PANE_ID" => original_pane.pane_id}
       {"MATCH_LINE", "MATCH_COLUMN"}.zip?(@place) { |name, value| env[name] = value if value }
+      if pattern = @pattern
+        env["MATCH_PATTERN"] = pattern
+      end
       env
     end
 
@@ -189,14 +193,12 @@ module Fingers
                                  end
                                elsif program_exists?("clip.exe")
                                  "clip.exe"
-                               elsif program_exists?("wl-copy") && !x11_only?
+                               elsif program_exists?("wl-copy") && wayland?
                                  "wl-copy"
-                               elsif program_exists?("xclip")
+                               elsif program_exists?("xclip") && x11?
                                  "xclip -selection clipboard"
-                               elsif program_exists?("xsel")
+                               elsif program_exists?("xsel") && x11?
                                  "xsel -i --clipboard"
-                               elsif program_exists?("wl-copy")
-                                 "wl-copy"
                                elsif program_exists?("putclip")
                                  "putclip"
                                end
@@ -212,9 +214,19 @@ module Fingers
                                end
     end
 
-    # An X session, where wl-copy may be installed but cannot work
-    private def x11_only?
-      ENV["DISPLAY"]?.presence && !ENV["WAYLAND_DISPLAY"]?.presence
+    # Over ssh there is neither, and tmux's own way of copying is left
+    private def x11?
+      ENV["DISPLAY"]?.presence
+    end
+
+    # wl-copy may be installed but cannot work in an X session. It finds the
+    # first display by itself.
+    private def wayland?
+      return true if ENV["WAYLAND_DISPLAY"]?.presence
+      return false if x11?
+
+      directory = ENV["XDG_RUNTIME_DIR"]?.presence
+      directory && File.exists?(Path[directory] / "wayland-0")
     end
 
     # The pane's directory may have been deleted, or belong to a container

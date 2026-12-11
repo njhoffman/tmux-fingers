@@ -21,7 +21,10 @@ CURRENT_GIT_VERSION=$(cat shard.yml | grep "^version" | cut -f2 -d':' | sed "s/ 
 popd &> /dev/null
 
 SKIP_WIZARD=$(tmux show-option -gqv @fingers-skip-wizard)
-SKIP_WIZARD=${SKIP_WIZARD:-0}
+case "$SKIP_WIZARD" in
+  1 | on | yes | true) SKIP_WIZARD=1 ;;
+  *) SKIP_WIZARD=0 ;;
+esac
 
 function version_gt() {
   [ "$1" != "$2" ] && \

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # eval and tmux expand what is in single quotes
 # End-to-end checks of bin/tmux-fingers (build it first) in private tmux servers.
 # Usage: spec/e2e/run.sh
 
@@ -633,6 +634,62 @@ enter_fingers --patterns ip
 check "a config without a new option keeps the others" has '^and 10\.11\.12\.1[a-z]'
 
 check "TMUX can be anything" env TMUX=x "$E2E_ROOT/bin/tmux-fingers" version
+
+# Options
+e2e_start "$few" @fingers-key g @fingers-jump-key ''
+check "a key can be left out" eval '! inner list-keys -T prefix | grep -q "mode jump"'
+inner set -g @fingers-key h
+inner run-shell "$E2E_ROOT/bin/tmux-fingers load-config"
+check "a new key replaces the old one" eval 'inner list-keys -T prefix | grep -q " h  *run-shell.*tmux-fingers start" && ! inner list-keys -T prefix | grep -q " g  *run-shell.*tmux-fingers start"'
+inner bind -T fingers F5 run-shell "$E2E_ROOT/bin/tmux-fingers send-input noop"
+inner bind -T fingers F6 display-message hello
+inner run-shell "$E2E_ROOT/bin/tmux-fingers load-config"
+check "keys that fingers no longer has go, others stay" eval 'inner list-keys -T fingers | grep -q F6 && ! inner list-keys -T fingers | grep -q F5'
+check_eq "all others are there still" 1 eval 'inner list-keys -T fingers | grep -c "hint:a:main"'
+
+e2e_start "$few" @fingers-pattern-my-pat here
+start_fingers --patterns my-pat
+check "a pattern's name can have a dash" has ' [a-z]ere'
+press q
+wait_for restored
+start_fingers --patterns my_pat
+check "or as it was before" has ' [a-z]ere'
+
+# Several picks
+printf 'one 10.0.0.1\ntwo 10.0.0.2\n' > "$E2E_TMP/two.txt"
+e2e_start "$E2E_TMP/two.txt" @fingers-main-action :copy-line:
+enter_fingers --patterns ip
+one="$(at 's/^one \([a-z]\)0\.0.*/\1/p')"
+two="$(at 's/^two \([a-z]\)0\.0.*/\1/p')"
+press Tab "$one" "$two"
+check "what is picked is counted" has ' 2 picked'
+press Tab
+check_eq "several picks copy their lines" "$(cat "$E2E_TMP/two.txt")" inner show-buffer
+
+e2e_start "$E2E_TMP/two.txt" @fingers-main-action :select:
+enter_fingers --patterns ip
+two="$(at 's/^two \([a-z]\)0\.0.*/\1/p')"
+press Tab "$two" Tab
+check_eq "the last pick can be selected" 1 pane_format '#{pane_in_mode}'
+
+# The pattern's name
+cat > "$E2E_TMP/pattern-action" << ACTION
+#!/bin/sh
+echo "\$MATCH_PATTERN" > "$E2E_TMP/action-pattern"
+ACTION
+chmod +x "$E2E_TMP/pattern-action"
+e2e_start "$few" @fingers-main-action "$E2E_TMP/pattern-action"
+enter_fingers
+press "$(at 's/^and \([a-z]\)0\.11.*/\1/p')"
+check_eq "an action is told the pattern" ip cat "$E2E_TMP/action-pattern"
+
+# Boxes of old programs
+printf '\033(0lqk\033(B 10.0.0.1\n' > "$E2E_TMP/box.txt"
+e2e_start "$few"
+inner respawn-pane -k -t "$E2E_PANE" "$(shows "$E2E_TMP/box.txt")"
+wait_for has '10\.0\.0\.1'
+enter_fingers
+check "lines are drawn as lines" has '^┌─┐ [a-z]0\.0'
 
 echo "1..$E2E_CHECKS"
 ((E2E_FAILURES == 0)) || { echo "$E2E_FAILURES failed"; [[ -s "$E2E_TMP/log" ]] && cat "$E2E_TMP/log"; exit 1; }

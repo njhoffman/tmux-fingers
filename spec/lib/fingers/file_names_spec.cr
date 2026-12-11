@@ -16,7 +16,7 @@ describe Fingers::FileNames do
   after_all { FileUtils.rm_rf(directory) }
 
   it "finds the files that are there" do
-    names_in(directory, "README.md a.cr, (a.c) .gitignore other.md src").should eq ["README.md", "a.cr", "a.c", ".gitignore"]
+    names_in(directory, "README.md a.cr, (a.c) .gitignore other.md src Makefile").should eq ["README.md", "a.cr", "a.c", ".gitignore", "Makefile"]
   end
 
   it "finds no parts of names and paths" do

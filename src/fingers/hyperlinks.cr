@@ -11,14 +11,19 @@ module Fingers
 
     ESCAPE = /\e\](?<osc>[^\a\e]*)(?:\a|\e\\)|\e\[[0-9;:?]*[ -\/]*[@-~]|[\x0e\x0f]/
 
+    # What the alternate character set draws for letters
+    LETTERS = "`afgjklmnopqrstuvwxyz{|}~"
+    SYMBOLS = "◆▒°±┘┐┌└┼⎺⎻─⎼⎽├┤┴┬│≤≥π≠£·"
+
     # The line as plain text, and its links by the number of their line. A link
     # that tmux wraps over rows is only known by its part in the first one.
     def self.parse(captured : String) : Tuple(Array(String), Hash(Int32, Array(Link)))
       links = {} of Int32 => Array(Link)
       uri = ""
+      drawing = false
 
       lines = captured.split("\n").map_with_index do |line, index|
-        next line unless line.includes?('\e') || line.includes?('\u000e') || line.includes?('\u000f')
+        next line unless drawing || line.includes?('\e') || line.includes?('\u000e') || line.includes?('\u000f')
 
         text = String::Builder.new
         size = last = start = 0
@@ -26,6 +31,8 @@ module Fingers
 
         line.scan(ESCAPE) do |escape|
           piece = line[last...escape.begin]
+          piece = piece.tr(LETTERS, SYMBOLS) if drawing
+          drawing = escape[0] == "\u000e" if escape[0] == "\u000e" || escape[0] == "\u000f"
           text << piece
           size += piece.size
           last = escape.end
@@ -37,6 +44,7 @@ module Fingers
         end
 
         piece = line[last..]
+        piece = piece.tr(LETTERS, SYMBOLS) if drawing
         text << piece
         add(links, index, start, size + piece.size, uri)
 

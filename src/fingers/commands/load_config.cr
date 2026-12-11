@@ -13,6 +13,9 @@ require "colorize"
 class Fingers::Commands::LoadConfig < Cling::Command
   @fingers_options_names : Array(String) | Nil
 
+  # as it was loaded last
+  @previous : Fingers::Config | Nil
+
   property config : Fingers::Config = Fingers::Config.new
 
   PRIVATE_OPTIONS = [
@@ -25,6 +28,7 @@ class Fingers::Commands::LoadConfig < Cling::Command
   end
 
   def run(arguments, options) : Nil
+    @previous = Config.load_from_cache rescue nil
     errors = validate_options
     parse_tmux_conf
     errors.concat(drop_broken_patterns)
@@ -32,7 +36,7 @@ class Fingers::Commands::LoadConfig < Cling::Command
 
     save_config
     remove_old_state
-    setup_bindings
+    errors.concat(setup_bindings)
 
     report(errors)
   end
@@ -109,13 +113,14 @@ class Fingers::Commands::LoadConfig < Cling::Command
 
     pattern_names.each do |name|
       pattern = Fingers::BUILTIN_PATTERNS[name]?
-      config.patterns[name.to_s] = pattern if pattern
+      # one's own of that name wins
+      config.patterns[name.to_s] = pattern if pattern && !config.patterns.has_key?(name.to_s)
     end
   end
 
   # All in one tmux call: one per key takes most of a second
-  def setup_bindings
-    commands = [] of Array(String)
+  def setup_bindings : Array(String)
+    commands = stale_keys
 
     commands.concat(root_bindings) if Fingers.config.enable_bindings
     commands.concat(fingers_mode_bindings)
@@ -126,13 +131,43 @@ class Fingers::Commands::LoadConfig < Cling::Command
 
     error = IO::Memory.new
     status = Process.run("tmux", ["source-file", path.to_s], error: error)
-    Log.error { "Could not bind keys: #{error}" } unless status.success?
+    return [] of String if status.success?
+
+    Log.error { "Could not bind keys: #{error}" }
+    ["could not bind keys: #{error.to_s.lines.join(", ").strip}"]
+  end
+
+  # What an earlier load bound and this one does not
+  def stale_keys : Array(Array(String))
+    result = [] of Array(String)
+    # the first time, there are none
+    return result unless @previous
+
+    mine = fingers_mode_bindings.map(&.[2])
+    wanted = Fingers.config.enable_bindings ? root_bindings.map(&.[1]) : [] of String
+    old = [@previous.try(&.key), @previous.try(&.jump_key)].compact
+
+    tables = old == wanted ? ["fingers"] : ["fingers", "prefix"]
+    tables.each do |table|
+      keys = IO::Memory.new
+      Process.run("tmux", ["list-keys", "-T", table], output: keys)
+
+      keys.to_s.each_line do |line|
+        next unless match = line.match(/^bind-key\s+(?:-r\s+)?-T\s+\S+\s+(\S+)\s+(.*)$/)
+
+        key = match[1].strip("\"'").lchop('\\')
+        stale = table == "fingers" ? match[2].includes?("#{quoted_cli} send-input") && !mine.includes?(key) : match[2].includes?("#{quoted_cli} start") && old.includes?(key) && !wanted.includes?(key)
+        result << ["unbind-key", "-T", table, key] if stale
+      end
+    end
+
+    result
   end
 
   def root_bindings
     log = Process.quote(Fingers::Dirs::LOG_PATH.to_s)
 
-    {Fingers.config.key => "start", Fingers.config.jump_key => "start --mode jump"}.map do |key, command|
+    {Fingers.config.key => "start", Fingers.config.jump_key => "start --mode jump"}.reject("").map do |key, command|
       ["bind-key", key, "run-shell", "-b", "#{quoted_cli} #{command} \#{pane_id} >>#{log} 2>&1"]
     end
   end
@@ -216,7 +251,12 @@ class Fingers::Commands::LoadConfig < Cling::Command
   end
 
   def from_tmux_option(value)
-    value.gsub(/^@fingers-/, "").tr("-", "_")
+    name = value.gsub(/^@fingers-/, "")
+    # the name of a pattern stays as it is
+    kind, dash, rest = name.partition('-')
+    return "#{kind}_#{rest}" if {"pattern", "exclude"}.includes?(kind) && !rest.empty?
+
+    name.tr("-", "_")
   end
 
   def to_tmux_option(value)
@@ -239,7 +279,7 @@ class Fingers::Commands::LoadConfig < Cling::Command
     !config.tmux_version.empty? && Tmux.tmux_version_to_semver(config.tmux_version) >= Tmux.tmux_version_to_semver("3.9")
   end
 
-  def quoted_cli
+  getter quoted_cli : String do
     Process.quote(Process.executable_path || "tmux-fingers")
   end
 
